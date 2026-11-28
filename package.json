@@ -1,7 +1,7 @@
 {
   "name": "renforge",
   "private": true,
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Standalone GUI tool for Ren'Py modding",
   "author": "foulnike",
   "license": "GPL-3.0",

@@ -2,6 +2,26 @@
 
 [Русский](CHANGELOG.md) · **English**
 
+## [1.3.3]
+
+### Added
+
+- Open game TTF and OTF files from the font panel.
+- Game context below the glossary. Saved context is included in AI prompts, including prompts copied to the clipboard.
+- Reasoning effort and temperature controls for cloud API models that support them.
+
+### Changed
+
+- The dashboard overview and file list scroll independently. The overview fades at its scroll edges.
+- Virtualized translation rows improve editor performance on large files.
+- Separate scrolling for the AI Assistant window, prompt editor, and glossary list.
+
+### Fixed
+
+- The Check for updates button is translated in all interface languages.
+- Coverage reports use the current build and language pair, filter out prediction and repeated processing of translated text, and list delivery gaps separately.
+- Translated string arguments in Ren’Py calls inside `[...]` pass validation and are included in the mod.
+
 ## [1.3.2]
 
 ### Added
