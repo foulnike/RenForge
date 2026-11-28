@@ -125,9 +125,5 @@ Full license texts are in `src-tauri/licenses/`, and inside the app: "About" →
 
 ## Credits
 
-RenForge is developed by [foulnike](https://github.com/foulnike) in pair programming with AI assistants:
-
-- **Gemini** (Google)
-- **Claude** (Anthropic)
-
-All AI-written code is reviewed and tested by the author.
+> [!WARNING]
+> Neural networks were used in the development of the application.
