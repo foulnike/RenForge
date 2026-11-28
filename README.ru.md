@@ -21,6 +21,10 @@
 
 </div>
 
+## Связь с разработчиком
+
+Вопросы по работе RenForge и предложения по улучшению можно обсудить в [Discussions](https://github.com/foulnike/RenForge/discussions). Об ошибках сообщайте в [Issues](https://github.com/foulnike/RenForge/issues), а для личных обращений пишите на [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
+
 ---
 
 GUI-инструмент для извлечения текста, локализации и сборки модов-переводов игр на движке **Ren'Py**. Распаковка ресурсов, извлечение строк, редактор перевода, локализация медиа и сборка готового мода — в одном окне, без установки Python и без работы с Ren'Py SDK.
@@ -122,10 +126,6 @@ RenForge распространяется под лицензией **GNU GPL v3
 | [unrpyc](https://github.com/CensoredUsername/unrpyc) | MIT (`codegen.py` — BSD-3) | Декомпиляция `.rpyc` (просмотр исходника) |
 
 Полные тексты лицензий — в `src-tauri/licenses/`, а в приложении: «О программе» → «Открыть папку лицензий».
-
-## Связь с разработчиком
-
-Вопросы по работе RenForge и предложения по улучшению можно обсудить в [Discussions](https://github.com/foulnike/RenForge/discussions). Об ошибках сообщайте в [Issues](https://github.com/foulnike/RenForge/issues), а для личных обращений пишите на [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
 
 ## Соавторы
 

@@ -21,6 +21,10 @@
 
 </div>
 
+## Contact the developer
+
+Ask questions about RenForge or suggest improvements in [Discussions](https://github.com/foulnike/RenForge/discussions). Report bugs in [Issues](https://github.com/foulnike/RenForge/issues). For private inquiries, email [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
+
 ---
 
 A GUI tool for text extraction, localization and translation-mod building for games made with the **Ren'Py** engine. Asset unpacking, string extraction, a translation editor, media localization and final mod assembly — all in one window, with no Python installation and no Ren'Py SDK.
@@ -122,10 +126,6 @@ Third-party components:
 | [unrpyc](https://github.com/CensoredUsername/unrpyc) | MIT (`codegen.py` — BSD-3) | `.rpyc` decompilation (source viewer) |
 
 Full license texts are in `src-tauri/licenses/`, and inside the app: "About" → "Open licenses folder".
-
-## Contact the developer
-
-Ask questions about RenForge or suggest improvements in [Discussions](https://github.com/foulnike/RenForge/discussions). Report bugs in [Issues](https://github.com/foulnike/RenForge/issues). For private inquiries, email [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
 
 ## Credits
 
