@@ -127,7 +127,7 @@
                 <div class="tag-chips" v-if="getOriginalTags(block).length > 0">
                   <span class="tag-chips-label">{{ t('tags_label') }}:</span>
                   <button v-for="(tag, ti) in getOriginalTags(block)" :key="ti"
-                          class="tag-chip" :class="{ 'tag-needed': !(block.translation || '').includes(tag) }"
+                          class="tag-chip" :class="{ 'tag-needed': !block.translation || diagnose(block).find(d => d.id === 'missing-tag')?.items.includes(tag) }"
                           @click="insertAtCaret(block, tag)" :title="t('insert_tag')">{{ tag }}</button>
                 </div>
 

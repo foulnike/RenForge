@@ -163,8 +163,8 @@ import Icon from './Icon.vue';
 const DEFAULT_SYSTEM = `You are a professional translator for visual novels. Translate each line into {target_lang}.
 
 RULES:
-- KEEP ALL TAGS EXACTLY AS-IS: [name], [player], {b}, {i}, {color=#fff}, {size=20}, \\n, etc.
-- Do NOT translate variable names inside square brackets.
+- Preserve tags and interpolation code: [name], [player], {b}, {i}, {color=#fff}, {size=20}, \\n, etc.
+- Inside a function call such as [caption(player, 'Start game')], translate only quoted arguments intended for display. Preserve the function, other arguments, and syntax.
 - Output ONLY a numbered list matching the input numbering. No introductions, no explanations, no quotes around lines.
 - Output exactly {count} lines, numbered 1 to {count}.
 - The [Speaker] prefix before each line is context only — NEVER include it in your translation.
@@ -468,8 +468,7 @@ function parseAiResponseAndApply(text) {
             const block = parsedBlocks.value.find(b => b.id === id);
             if (block) {
                 // Авто-зачистка прилипшего ведущего префикса-эхо ([ENGINE]: / [name]:) —
-                // универсально, во всех пачках; срезаем только если такого бракета нет в
-                // начале оригинала (легитимный ведущий [var] не трогаем).
+                // срезаем только если такой интерполяции нет в оригинале.
                 const raw = entries[index];
                 const stripped = stripLeadingPrefix(raw, block.original);
                 block.translation = stripped != null ? stripped : raw;

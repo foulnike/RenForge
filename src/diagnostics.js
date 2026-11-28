@@ -1,4 +1,5 @@
 import { computed, isReactive } from 'vue';
+import { extractInterpolations, unmatchedInterpolations } from './interpolation.js';
 
 // Единый реестр диагностик строки перевода + автофиксы (по образцу линтера/code actions).
 // Цель: одно место для всех проверок (ошибки/предупреждения) и их починок. Добавить новую
@@ -6,60 +7,79 @@ import { computed, isReactive } from 'vue';
 // блока, чтобы не пересчитывать на каждый ререндер (как кэш подсветки глоссария).
 
 // --- Извлечение токенов ---
-export function extractTags(text) { return (text || '').match(/(\[.*?\]|\{.*?\})/g) || []; }
-export function extractInterps(text) { return (text || '').match(/\[.*?\]/g) || []; }
-export function getOriginalTags(block) { return extractTags(block.original || ''); }
+function textTags(text, interps) {
+  const tags = [];
+  let interpIndex = 0;
+  for (const match of text.matchAll(/\{\{|\{[^{}\r\n]*\}/g)) {
+    if (match[0] === '{{') continue;
+    while (interps[interpIndex]?.end <= match.index) interpIndex++;
+    if (interps[interpIndex]?.start <= match.index) continue;
+    tags.push({ raw: match[0], start: match.index, end: match.index + match[0].length });
+  }
+  return tags;
+}
+
+const markupCache = new WeakMap();
+function blockMarkup(block) {
+  const original = block.original || '';
+  const translation = block.translation || '';
+  const cached = markupCache.get(block);
+  if (cached?.original === original && cached.translation === translation) return cached;
+  const sourceInterps = cached?.original === original ? cached.sourceInterps : extractInterpolations(original);
+  const sourceTags = cached?.original === original ? cached.sourceTags : textTags(original, sourceInterps);
+  const originalTags = cached?.original === original ? cached.originalTags
+    : [...sourceInterps, ...sourceTags].sort((a, b) => a.start - b.start).map(tag => tag.raw);
+  const targetInterps = extractInterpolations(translation);
+  const markup = { original, translation, sourceInterps, sourceTags, originalTags, targetInterps };
+  markupCache.set(block, markup);
+  return markup;
+}
+
+export function getOriginalTags(block) { return blockMarkup(block).originalTags; }
 
 export function getMissingTags(block) {
   if (!block.original || !block.translation) return [];
-  return extractTags(block.original).filter(tag => !block.translation.includes(tag));
+  const { sourceInterps, sourceTags, targetInterps } = blockMarkup(block);
+  const targetTags = new Set(textTags(block.translation, targetInterps).map(tag => tag.raw));
+  return [...unmatchedInterpolations(sourceInterps, targetInterps), ...sourceTags.filter(tag => !targetTags.has(tag.raw))]
+    .sort((a, b) => a.start - b.start).map(tag => tag.raw);
 }
 
 // Лишние интерполяции [var] в переводе, которых НЕТ в оригинале. Почти всегда ошибка
 // (несуществующая переменная -> Ren'Py KeyError). {текст-теги} не проверяем (их можно добавлять).
 export function getExtraInterps(block) {
   if (!block.original || !block.translation) return [];
-  const orig = extractInterps(block.original);
-  return extractInterps(block.translation).filter(tag => !orig.includes(tag));
+  const { sourceInterps, targetInterps } = blockMarkup(block);
+  return unmatchedInterpolations(targetInterps, sourceInterps).map(tag => tag.raw);
 }
 
 // --- Фикс 1: срезать «прилипший» ведущий префикс-эхо вида [ENGINE]: / [name] ---
-// Срабатывает ТОЛЬКО если такого ведущего бракета нет в начале оригинала — чтобы не
-// тронуть легитимный ведущий [var] (напр. оригинал и перевод оба начинаются с [player]).
-const LEADING_PREFIX_RE = /^\s*\[[^\]]*\]\s*:?\s*/;
-function leadingBracket(text) { const m = (text || '').match(/^\s*(\[[^\]]*\])/); return m ? m[1] : null; }
+// Простая метка считается эхом, если такой интерполяции нет в оригинале.
+// Вызовы, индексы и спецификаторы интерполяции этот автофикс оставляет редактору.
+const LEADING_PREFIX_RE = /^\s*(\[[^\[\](){}:!\r\n]+\])\s*:?\s*/;
 export function stripLeadingPrefix(translation, original) {
   const tr = translation || '';
-  const origLead = leadingBracket(original || '');
+  let match = LEADING_PREFIX_RE.exec(tr);
+  if (!match) return null;
+  const source = new Set(extractInterpolations(original || '').map(token => token.raw));
   let cur = tr;
-  let changed = false;
-  // Срезаем ВСЕ ведущие префиксы-эхо подряд ([A]:[B]: текст). Останавливаемся, если
-  // текущий ведущий бракет совпадает с ведущим бракетом оригинала (легитимный [var]).
-  while (true) {
-    const lead = leadingBracket(cur);
-    if (!lead) break;
-    if (origLead && origLead === lead) break;
-    if (!LEADING_PREFIX_RE.test(cur)) break;
-    const next = cur.replace(LEADING_PREFIX_RE, '');
-    if (next === cur) break;
-    cur = next;
-    changed = true;
+  while (match && !source.has(match[1])) {
+    cur = cur.slice(match[0].length);
+    match = LEADING_PREFIX_RE.exec(cur);
   }
-  return changed ? cur : null;
+  return cur !== tr ? cur : null;
 }
 
 // --- Фикс 2: восстановить потерянные ВЕДУЩИЕ токены оригинала ({#weekday}, {b}, [var]) ---
 // Берём непрерывный ведущий ран токенов оригинала и, если ВСЕ они отсутствуют в переводе,
 // подставляем их в начало (сохраняя исходный отступ-разделитель из оригинала).
-const LEADING_TOKENS_RE = /^(?:\s*(?:\{[^}]*\}|\[[^\]]*\]))+\s*/;
-function leadingTokenRun(text) { const m = (text || '').match(LEADING_TOKENS_RE); return m ? m[0] : ''; }
+const LEADING_TOKENS_RE = /^(?:\s*(?:\{[^{}\r\n]*\}|\[[^\[\](){}\r\n]+\]))+\s*/;
 export function restoreLeadingToken(translation, original) {
-  const lead = leadingTokenRun(original);
-  const toks = lead.match(/\{[^}]*\}|\[[^\]]*\]/g) || [];
-  if (!toks.length) return null;
   const tr = translation || '';
-  if (!tr.trim()) return null;                       // пустой перевод не трогаем
-  if (!toks.every(tok => !tr.includes(tok))) return null; // часть токенов уже на месте -> не дублируем
+  const lead = (original || '').match(LEADING_TOKENS_RE)?.[0];
+  if (!lead || !tr.trim()) return null;
+  const block = { original: lead, translation: tr };
+  if (getOriginalTags(block).length !== getMissingTags(block).length) return null;
   return lead + tr.replace(/^\s+/, '');
 }
 

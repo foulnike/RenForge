@@ -1,5 +1,6 @@
 pub mod coverage;
 pub mod db;
+mod interpolation;
 mod llm;
 pub mod error;
 pub mod models;
@@ -215,8 +216,10 @@ pub fn ingest_extracted_json(project_path: &str, out_json: &Path) -> Result<Stri
                 continue;
             }
             // Чистые переменные: [config.name!t], [message], [tooltip] и т.д.
+            // Вызов вроде [caption('Start')] содержит текст даже без пробелов.
             if what_trimmed.starts_with('[') && what_trimmed.ends_with(']') 
-               && !what_trimmed.contains(' ') && !what_trimmed.contains('"') {
+               && !what_trimmed.contains(' ') && !what_trimmed.contains('"')
+               && !interpolation::is_call_with_string_argument(what_trimmed) {
                 skipped_garbage += 1;
                 continue;
             }
@@ -900,23 +903,6 @@ fn weave_hooks(out: &mut String, hooks: &[crate::models::DeliveryHook], phase: &
     }
 }
 
-/// Извлекает интерполяции вида [var] из строки (для защиты от чужих переменных).
-fn extract_interps(s: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut start: Option<usize> = None;
-    for (i, c) in s.char_indices() {
-        if c == '[' {
-            start = Some(i);
-        } else if c == ']' {
-            if let Some(st) = start {
-                out.push(s[st..=i].to_string());
-                start = None;
-            }
-        }
-    }
-    out
-}
-
 /// Экранирование строки для Python-литерала внутри u"..." (словарь доставки).
 /// U+2028/U+2029 (Unicode line/paragraph separators) экранируем в `\uXXXX`: сам CPython их
 /// в литерале терпит, НО это разделители строк для `str.splitlines()` и лексеров, читающих
@@ -1174,12 +1160,12 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
         // Предохранитель: пропускаем перевод с интерполяцией [var], которой нет в
         // оригинале (несуществующая переменная -> KeyError в игре, как с "[ПЕР]").
         // Редактор это подсвечивает, но импорт/ИИ могли записать напрямую.
+        let tr_interps = interpolation::extract(translation);
+        if !tr_interps.is_empty()
+            && interpolation::has_unmatched(&tr_interps, &interpolation::extract(original))
         {
-            let orig_i = extract_interps(original);
-            if extract_interps(translation).into_iter().any(|t| !orig_i.contains(&t)) {
-                skipped_bad += 1;
-                continue;
-            }
+            skipped_bad += 1;
+            continue;
         }
         // Канал доставки: override (say|ui|both) поверх авто-выбора по block_type.
         // auto: dialogue/menu -> say_map (say_menu_text_filter), остальное -> ui_map.
@@ -1209,13 +1195,13 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
         // мы ключуем все → строка матчится в любом случае. alt_texts — JSON-массив.
         if let Some(alt_json) = alt_texts {
             if let Ok(alts) = serde_json::from_str::<Vec<String>>(alt_json) {
-                let tr_interps = extract_interps(translation);
                 for alt in &alts {
                     if alt.is_empty() || alt == original || alt == translation { continue; }
                     // Предохранитель KeyError: перевод не должен требовать [var], которых
                     // нет в alt-ключе (реворд мог отбросить переменную).
-                    let alt_i = extract_interps(alt);
-                    if tr_interps.iter().any(|t| !alt_i.contains(t)) { continue; }
+                    if !tr_interps.is_empty()
+                        && interpolation::has_unmatched(&tr_interps, &interpolation::extract(alt))
+                    { continue; }
                     if to_say {
                         say_map.entry(alt.clone()).or_insert_with(|| translation.clone());
                     }
@@ -2430,25 +2416,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // Защита плейсхолдеров (Этап 1): извлечение интерполяций [var] из строки.
-    #[test]
-    fn test_extract_interps() {
-        assert_eq!(extract_interps("Привет, [name]!"), vec!["[name]".to_string()]);
-        assert_eq!(extract_interps("[a] и [b]"), vec!["[a]".to_string(), "[b]".to_string()]);
-        assert!(extract_interps("без переменных").is_empty());
-        // {текст-теги} — не интерполяция, не захватываются
-        assert!(extract_interps("{b}жирный{/b}").is_empty());
-    }
-
-    // Финальный предохранитель доставки: перевод с ЧУЖОЙ [var] должен отсеиваться.
-    #[test]
-    fn test_extract_interps_detects_foreign_var() {
-        let orig = extract_interps("Hello [mc]");
-        let trans = extract_interps("Привет [ПЕР]"); // несуществующая переменная
-        let has_foreign = trans.iter().any(|t| !orig.contains(t));
-        assert!(has_foreign);
-    }
 
     // Фильтр служебных файлов RenForge при экспорте «Полная игра».
     #[test]
