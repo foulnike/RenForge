@@ -7,157 +7,160 @@
     </div>
 
     <div v-else class="dashboard-content">
-      <!-- ИНФО ОБ ИГРЕ -->
-      <div class="game-info-bar">
-        <span class="gi-name" :title="gameName || folderName">{{ gameName || folderName }}</span>
-        <span class="gi-tag" v-if="gameVersion">v{{ gameVersion }}</span>
-        <span class="gi-tag gi-engine" v-if="engineVersion">Ren'Py {{ engineVersion }}</span>
-        <span class="gi-tag gi-lang" :title="targetLang || t('lang_not_set')">→ {{ targetLang || t('lang_not_set') }}</span>
-        <button class="btn btn-secondary gi-update-btn" @click="showUpdateModal = true" :title="t('update_title')"><Icon name="undo" :size="15" /> {{ t('update_btn') }}</button>
-      </div>
+      <div class="dashboard-overview">
+        <!-- ИНФО ОБ ИГРЕ -->
+        <div class="game-info-bar">
+          <span class="gi-name" :title="gameName || folderName">{{ gameName || folderName }}</span>
+          <span class="gi-tag" v-if="gameVersion">v{{ gameVersion }}</span>
+          <span class="gi-tag gi-engine" v-if="engineVersion">Ren'Py {{ engineVersion }}</span>
+          <span class="gi-tag gi-lang" :title="targetLang || t('lang_not_set')">→ {{ targetLang || t('lang_not_set') }}</span>
+          <button class="btn btn-secondary gi-update-btn" @click="showUpdateModal = true" :title="t('update_title')"><Icon name="undo" :size="15" /> {{ t('update_btn') }}</button>
+        </div>
 
-      <!-- ПРЕДУПРЕЖДЕНИЕ О МУЛЬТИЯЗЫЧНОЙ КОЛЛИЗИИ (roadmap 1.2) -->
-      <div v-if="targetLangCollision" class="lang-collision-bar">
-        <Icon name="alert" :size="16" />
-        <span>{{ collisionMsg }}</span>
-      </div>
+        <!-- ПРЕДУПРЕЖДЕНИЕ О МУЛЬТИЯЗЫЧНОЙ КОЛЛИЗИИ (roadmap 1.2) -->
+        <div v-if="targetLangCollision" class="lang-collision-bar">
+          <Icon name="alert" :size="16" />
+          <span>{{ collisionMsg }}</span>
+        </div>
 
-      <!-- РАБОЧИЕ ПРОСТРАНСТВА (ПАРЫ ЯЗЫКОВ) -->
-      <PairsWidget />
+        <!-- РАБОЧИЕ ПРОСТРАНСТВА (ПАРЫ ЯЗЫКОВ) -->
+        <PairsWidget />
 
-      <!-- ПАМЯТЬ ПЕРЕВОДОВ (TM) -->
-      <div class="tm-bar">
-        <div class="tm-bar-info">
-          <span class="tm-bar-icon"><Icon name="database" :size="16" /></span>
-          <div class="tm-bar-text">
-            <span class="tm-bar-label">{{ t('tm_title') }}<span v-if="tmCount > 0" class="tm-bar-count">{{ tmCount }}</span></span>
-            <span class="tm-bar-sub">{{ t('tm_fill_hint') }}</span>
+        <!-- ПАМЯТЬ ПЕРЕВОДОВ (TM) -->
+        <div class="tm-bar">
+          <div class="tm-bar-info">
+            <span class="tm-bar-icon"><Icon name="database" :size="16" /></span>
+            <div class="tm-bar-text">
+              <span class="tm-bar-label">{{ t('tm_title') }}<span v-if="tmCount > 0" class="tm-bar-count">{{ tmCount }}</span></span>
+              <span class="tm-bar-sub">{{ t('tm_fill_hint') }}</span>
+            </div>
           </div>
-        </div>
-        <div class="tm-bar-actions">
-          <button class="btn btn-outline tm-bar-btn" :disabled="!extracted || isProcessing" @click="doTmFill" :title="t('tm_fill_hint')"><Icon name="download" :size="14" /> {{ t('tm_fill') }}</button>
-          <button class="btn btn-secondary tm-bar-btn" @click="showTmModal = true"><Icon name="edit" :size="14" /> {{ t('tm_manage') }}</button>
-        </div>
-      </div>
-
-      <!-- ПОИСК ПО СТРОКАМ -->
-      <div class="search-section">
-        <input type="text" v-model="searchQuery" @input="handleSearch" :placeholder="t('search_placeholder')" class="search-input" />
-        <div v-if="searchResults.length > 0" class="search-results">
-          <div v-for="res in searchResults" :key="res.id" class="search-res-item" @click="jumpToFile(res)">
-            <span class="res-file">{{ getFileName(res.file_path) }}</span>
-            <span class="res-text"><b>{{ res.original }}</b></span>
-            <span class="res-tran">{{ res.translation || '...' }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- ПАЙПЛАЙН -->
-      <div class="pipeline">
-        <div class="pipe-step" :class="'pipe-' + stepState(1)">
-          <div class="pipe-badge"><Icon v-if="extracted" name="check" :size="18" :stroke-width="3" /><span v-else>1</span></div>
-          <div class="pipe-body">
-            <div class="pipe-title">{{ t('extract_title') }}</div>
-            <div class="pipe-sub">{{ extracted ? overall.total + ' ' + t('strings_word') : (langsReady ? t('pipe_extract_sub') : t('msg_pick_langs')) }}</div>
-          </div>
-          <button class="btn btn-primary pipe-btn" :disabled="isProcessing || !langsReady" :title="langsReady ? '' : t('msg_pick_langs')" @click="doExtract">
-            {{ extracted ? t('re_extract') : t('extract_btn') }}
-          </button>
-        </div>
-
-        <div class="pipe-arrow" :class="{ 'pipe-arrow-on': extracted }"></div>
-
-        <div class="pipe-step" :class="'pipe-' + stepState(2)">
-          <div class="pipe-badge"><Icon v-if="extracted && overall.pct >= 100" name="check" :size="18" :stroke-width="3" /><span v-else>2</span></div>
-          <div class="pipe-body">
-            <div class="pipe-title">{{ t('translate_title') }}</div>
-            <div class="pipe-sub">{{ extracted ? overall.pct + '% • ' + overall.tr + '/' + overall.total : t('pipe_locked') }}</div>
+          <div class="tm-bar-actions">
+            <button class="btn btn-outline tm-bar-btn" :disabled="!extracted || isProcessing" @click="doTmFill" :title="t('tm_fill_hint')"><Icon name="download" :size="14" /> {{ t('tm_fill') }}</button>
+            <button class="btn btn-secondary tm-bar-btn" @click="showTmModal = true"><Icon name="edit" :size="14" /> {{ t('tm_manage') }}</button>
           </div>
         </div>
 
-        <div class="pipe-arrow" :class="{ 'pipe-arrow-on': extracted && overall.pct >= 100 }"></div>
-
-        <div class="pipe-step" :class="'pipe-' + stepState(3)">
-          <div class="pipe-badge"><span>3</span></div>
-          <div class="pipe-body">
-            <div class="pipe-title">{{ t('build_title') }}</div>
-            <div class="pipe-sub">{{ extracted ? t('gen_patch') : t('pipe_locked') }}</div>
-          </div>
-          <div class="pipe-actions">
-            <button class="btn btn-secondary icon-only-btn" @click="showDeliveryHooksModal = true" :title="t('hooks_title')"><Icon name="code" :size="16" /></button>
-            <button class="btn btn-secondary icon-only-btn" :class="{ active: diagnosticBuild }" @click="diagnosticBuild = !diagnosticBuild" :title="t('diag_build')"><Icon name="eye" :size="16" /></button>
-            <button class="btn btn-secondary icon-only-btn" @click="showUncoveredModal = true" :title="t('uncovered_title')"><Icon name="search" :size="16" /></button>
-            <button class="btn btn-secondary icon-only-btn" :class="{ active: showFontPanel }" @click="showFontPanel = !showFontPanel" :title="t('fonts')"><Icon name="font" :size="16" /></button>
-            <button class="btn btn-primary pipe-btn" :disabled="!extracted || isProcessing" @click="doBuildMod">{{ t('build_mod_btn') }}</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ПАНЕЛЬ ШРИФТОВ -->
-      <div v-if="showFontPanel" class="font-settings-panel">
-        <div class="font-panel-head">
-          <strong>{{ t('fonts_title') }}</strong>
-          <p>{{ t('fonts_hint') }}</p>
-        </div>
-        <div v-if="projectFonts.length" class="font-list">
-          <div v-for="f in projectFonts" :key="f.rel_path" class="font-row" :title="f.rel_path">
-            <span class="font-name">{{ f.name }}</span>
-            <span class="font-scripts">
-              <span v-for="s in f.scripts" :key="s" class="font-cyr cyr-yes" :class="{ 'is-target': s === targetScript }">{{ scriptLabel(s) }} ✓</span>
-              <span v-if="targetScript && !f.scripts.includes(targetScript)" class="font-cyr cyr-no is-target">{{ scriptLabel(targetScript) }} ✗</span>
-            </span>
-            <select class="settings-select font-target-select" v-model="f.mode" @change="onFontMode(f)">
-              <option value="keep">{{ t('font_keep') }}</option>
-              <option value="default">{{ t('font_default_dejavu') }}</option>
-              <option value="custom">{{ f.mode === 'custom' && f.targetName ? f.targetName : t('font_custom') }}</option>
-            </select>
-          </div>
-        </div>
-        <div v-else class="font-empty">{{ extracted ? t('no_fonts_found') : t('pipe_locked') }}</div>
-      </div>
-
-      <!-- СТАТ-КАРТОЧКИ -->
-      <div class="stat-cards">
-        <div class="stat-card">
-          <span class="stat-wm"><Icon name="translate" :size="124" :stroke-width="1.6" /></span>
-          <div class="stat-body">
-            <div class="ring" :style="{ background: `conic-gradient(var(--accent) ${overall.pct}%, var(--border-main) 0)` }"><span>{{ overall.pct }}%</span></div>
-            <div class="stat-meta">
-              <div class="stat-label">{{ t('stat_translated') }}</div>
-              <div class="stat-sub">{{ overall.tr }} / {{ overall.total }} {{ t('strings_word') }}</div>
+        <!-- ПОИСК ПО СТРОКАМ -->
+        <div class="search-section">
+          <input type="text" v-model="searchQuery" @input="handleSearch" :placeholder="t('search_placeholder')" class="search-input" />
+          <div v-if="searchResults.length > 0" class="search-results">
+            <div v-for="res in searchResults" :key="res.id" class="search-res-item" @click="jumpToFile(res)">
+              <span class="res-file">{{ getFileName(res.file_path) }}</span>
+              <span class="res-text"><b>{{ res.original }}</b></span>
+              <span class="res-tran">{{ res.translation || '...' }}</span>
             </div>
           </div>
         </div>
-        <div class="stat-card">
-          <span class="stat-wm"><Icon name="file" :size="124" :stroke-width="1.6" /></span>
-          <div class="stat-body">
-            <div class="stat-num">{{ counts.all }}</div>
-            <div class="stat-meta">
-              <div class="stat-label">{{ t('stat_files') }}</div>
-              <div class="stat-sub">{{ counts.done }} {{ t('stat_done') }}</div>
-              <div class="stat-hidden-note" v-if="hiddenCounts.files > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.files }} {{ t('stat_hidden') }}</div>
+
+        <!-- ПАЙПЛАЙН -->
+        <div class="pipeline">
+          <div class="pipe-step" :class="'pipe-' + stepState(1)">
+            <div class="pipe-badge"><Icon v-if="extracted" name="check" :size="18" :stroke-width="3" /><span v-else>1</span></div>
+            <div class="pipe-body">
+              <div class="pipe-title">{{ t('extract_title') }}</div>
+              <div class="pipe-sub">{{ extracted ? overall.total + ' ' + t('strings_word') : (langsReady ? t('pipe_extract_sub') : t('msg_pick_langs')) }}</div>
+            </div>
+            <button class="btn btn-primary pipe-btn" :disabled="isProcessing || !langsReady" :title="langsReady ? '' : t('msg_pick_langs')" @click="doExtract">
+              {{ extracted ? t('re_extract') : t('extract_btn') }}
+            </button>
+          </div>
+
+          <div class="pipe-arrow" :class="{ 'pipe-arrow-on': extracted }"></div>
+
+          <div class="pipe-step" :class="'pipe-' + stepState(2)">
+            <div class="pipe-badge"><Icon v-if="extracted && overall.pct >= 100" name="check" :size="18" :stroke-width="3" /><span v-else>2</span></div>
+            <div class="pipe-body">
+              <div class="pipe-title">{{ t('translate_title') }}</div>
+              <div class="pipe-sub">{{ extracted ? overall.pct + '% • ' + overall.tr + '/' + overall.total : t('pipe_locked') }}</div>
+            </div>
+          </div>
+
+          <div class="pipe-arrow" :class="{ 'pipe-arrow-on': extracted && overall.pct >= 100 }"></div>
+
+          <div class="pipe-step" :class="'pipe-' + stepState(3)">
+            <div class="pipe-badge"><span>3</span></div>
+            <div class="pipe-body">
+              <div class="pipe-title">{{ t('build_title') }}</div>
+              <div class="pipe-sub">{{ extracted ? t('gen_patch') : t('pipe_locked') }}</div>
+            </div>
+            <div class="pipe-actions">
+              <button class="btn btn-secondary icon-only-btn" @click="showDeliveryHooksModal = true" :title="t('hooks_title')"><Icon name="code" :size="16" /></button>
+              <button class="btn btn-secondary icon-only-btn" :class="{ active: diagnosticBuild }" @click="diagnosticBuild = !diagnosticBuild" :title="t('diag_build')"><Icon name="eye" :size="16" /></button>
+              <button class="btn btn-secondary icon-only-btn" @click="showUncoveredModal = true" :title="t('uncovered_title')"><Icon name="search" :size="16" /></button>
+              <button class="btn btn-secondary icon-only-btn" :class="{ active: showFontPanel }" @click="showFontPanel = !showFontPanel" :title="t('fonts')"><Icon name="font" :size="16" /></button>
+              <button class="btn btn-primary pipe-btn" :disabled="!extracted || isProcessing" @click="doBuildMod">{{ t('build_mod_btn') }}</button>
             </div>
           </div>
         </div>
-        <div class="stat-card">
-          <span class="stat-wm"><Icon name="image" :size="124" :stroke-width="1.6" /></span>
-          <div class="stat-body">
-            <div class="stat-num">{{ imgStat ? imgStat.loc : '—' }}<span class="stat-of">/ {{ imgStat ? imgStat.total : '—' }}</span></div>
-            <div class="stat-meta">
-              <div class="stat-label">{{ t('stat_images') }}</div>
-              <div class="stat-sub">{{ t('stat_localized') }}</div>
-              <div class="stat-hidden-note" v-if="hiddenCounts.images > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.images }} {{ t('stat_hidden') }}</div>
+
+        <!-- ПАНЕЛЬ ШРИФТОВ -->
+        <div v-if="showFontPanel" class="font-settings-panel">
+          <div class="font-panel-head">
+            <strong>{{ t('fonts_title') }}</strong>
+            <p>{{ t('fonts_hint') }}</p>
+          </div>
+          <div v-if="projectFonts.length" class="font-list">
+            <div v-for="f in projectFonts" :key="f.rel_path" class="font-row" :title="f.rel_path">
+              <span class="font-name" :title="f.rel_path">{{ f.name }}</span>
+              <button class="icon-text-btn font-open-btn" @click.stop="openFontFile(f)" :title="t('font_open')"><Icon name="file" :size="14" /></button>
+              <span class="font-scripts">
+                <span v-for="s in f.scripts" :key="s" class="font-cyr cyr-yes" :class="{ 'is-target': s === targetScript }">{{ scriptLabel(s) }} ✓</span>
+                <span v-if="targetScript && !f.scripts.includes(targetScript)" class="font-cyr cyr-no is-target">{{ scriptLabel(targetScript) }} ✗</span>
+              </span>
+              <select class="settings-select font-target-select" v-model="f.mode" @change="onFontMode(f)">
+                <option value="keep">{{ t('font_keep') }}</option>
+                <option value="default">{{ t('font_default_dejavu') }}</option>
+                <option value="custom">{{ f.mode === 'custom' && f.targetName ? f.targetName : t('font_custom') }}</option>
+              </select>
             </div>
           </div>
+          <div v-else class="font-empty">{{ extracted ? t('no_fonts_found') : t('pipe_locked') }}</div>
         </div>
-        <div class="stat-card">
-          <span class="stat-wm"><Icon name="music" :size="124" :stroke-width="1.6" /></span>
-          <div class="stat-body">
-            <div class="stat-num">{{ audStat ? audStat.loc : '—' }}<span class="stat-of">/ {{ audStat ? audStat.total : '—' }}</span></div>
-            <div class="stat-meta">
-              <div class="stat-label">{{ t('stat_audio') }}</div>
-              <div class="stat-sub">{{ t('stat_localized') }}</div>
-              <div class="stat-hidden-note" v-if="hiddenCounts.audio > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.audio }} {{ t('stat_hidden') }}</div>
+
+        <!-- СТАТ-КАРТОЧКИ -->
+        <div class="stat-cards">
+          <div class="stat-card">
+            <span class="stat-wm"><Icon name="translate" :size="124" :stroke-width="1.6" /></span>
+            <div class="stat-body">
+              <div class="ring" :style="{ background: `conic-gradient(var(--accent) ${overall.pct}%, var(--border-main) 0)` }"><span>{{ overall.pct }}%</span></div>
+              <div class="stat-meta">
+                <div class="stat-label">{{ t('stat_translated') }}</div>
+                <div class="stat-sub">{{ overall.tr }} / {{ overall.total }} {{ t('strings_word') }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-wm"><Icon name="file" :size="124" :stroke-width="1.6" /></span>
+            <div class="stat-body">
+              <div class="stat-num">{{ counts.all }}</div>
+              <div class="stat-meta">
+                <div class="stat-label">{{ t('stat_files') }}</div>
+                <div class="stat-sub">{{ counts.done }} {{ t('stat_done') }}</div>
+                <div class="stat-hidden-note" v-if="hiddenCounts.files > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.files }} {{ t('stat_hidden') }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-wm"><Icon name="image" :size="124" :stroke-width="1.6" /></span>
+            <div class="stat-body">
+              <div class="stat-num">{{ imgStat ? imgStat.loc : '—' }}<span class="stat-of">/ {{ imgStat ? imgStat.total : '—' }}</span></div>
+              <div class="stat-meta">
+                <div class="stat-label">{{ t('stat_images') }}</div>
+                <div class="stat-sub">{{ t('stat_localized') }}</div>
+                <div class="stat-hidden-note" v-if="hiddenCounts.images > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.images }} {{ t('stat_hidden') }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-wm"><Icon name="music" :size="124" :stroke-width="1.6" /></span>
+            <div class="stat-body">
+              <div class="stat-num">{{ audStat ? audStat.loc : '—' }}<span class="stat-of">/ {{ audStat ? audStat.total : '—' }}</span></div>
+              <div class="stat-meta">
+                <div class="stat-label">{{ t('stat_audio') }}</div>
+                <div class="stat-sub">{{ t('stat_localized') }}</div>
+                <div class="stat-hidden-note" v-if="hiddenCounts.audio > 0"><Icon name="eye-off" :size="11" /> {{ hiddenCounts.audio }} {{ t('stat_hidden') }}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -504,6 +507,14 @@ async function loadProjectFonts() {
       return { ...f, mode: dm, defaultMode: dm, targetPath: '', targetName: '' };
     });
   } catch (e) { projectFonts.value = []; }
+}
+
+async function openFontFile(font) {
+  try {
+    await invoke('open_font_file', { projectPath: projectPath.value, relPath: font.rel_path });
+  } catch (e) {
+    showMsg('error', e.toString());
+  }
 }
 
 async function doExtract() {

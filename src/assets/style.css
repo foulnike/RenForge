@@ -156,12 +156,11 @@ body { margin: 0; padding: 0; background-color: var(--bg-base); font-family: sys
 .success-msg { background-color: var(--success-bg); color: var(--success-text); border-color: var(--success-border); }
 
 /* === DASHBOARD === */
-.dashboard { padding: 25px; flex: 1; overflow-y: auto; background-color: var(--bg-base); display: flex; flex-direction: column; }
+.dashboard { padding: 25px; flex: 1; min-height: 0; overflow: hidden; background-color: var(--bg-base); display: flex; flex-direction: column; }
 .empty-state { text-align: center; margin-top: 10vh; color: var(--text-secondary); }
 .empty-state h2 { color: var(--text-main); }
 .empty-hint { color: var(--text-muted); font-size: 13px; margin-top: 10px; }
 
-.dashboard-content { display: flex; flex-direction: column; gap: 20px; height: 100%; }
 .dashboard-header-row { display: flex; gap: 20px; align-items: stretch; flex-wrap: wrap;}
 
 .search-section { position: relative; min-width: 250px;}
@@ -590,9 +589,57 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in
 .gi-update-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 12px; }
 
 /* === DASHBOARD REWORK (pipeline + stats + file list) === */
-.dashboard-content { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; }
-.dashboard-content .search-section { min-width: 0; }
-.dashboard-content .search-input { height: auto; }
+.dashboard-content {
+    --dashboard-section-gap: 16px;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: fit-content(calc((100% - var(--dashboard-section-gap)) / 2)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dashboard-section-gap);
+}
+.dashboard-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+.dashboard-overview > * { flex-shrink: 0; }
+.dashboard-overview .search-section { min-width: 0; }
+.dashboard-overview .search-input { height: auto; }
+
+@supports (animation-timeline: scroll(self block)) and (animation-range: 0px 16px) {
+    @property --dashboard-fade-top {
+        syntax: '<length>';
+        inherits: false;
+        initial-value: 0px;
+    }
+    @property --dashboard-fade-bottom {
+        syntax: '<length>';
+        inherits: false;
+        initial-value: 0px;
+    }
+    @keyframes dashboard-fade-top {
+        to { --dashboard-fade-top: var(--dashboard-fade-size); }
+    }
+    @keyframes dashboard-fade-bottom {
+        from { --dashboard-fade-bottom: var(--dashboard-fade-size); }
+    }
+    .dashboard-overview {
+        --dashboard-fade-size: 16px;
+        --dashboard-scrollbar-width: 10px;
+        /* The solid strip keeps the scrollbar visible through the fade. */
+        mask: linear-gradient(to bottom, transparent, black var(--dashboard-fade-top),
+            black calc(100% - var(--dashboard-fade-bottom)), transparent),
+            linear-gradient(black, black) right / var(--dashboard-scrollbar-width) 100% no-repeat;
+        animation: dashboard-fade-top linear both, dashboard-fade-bottom linear both;
+        animation-timeline: scroll(self block);
+        animation-range: 0px min(100%, var(--dashboard-fade-size)),
+            max(0px, calc(100% - var(--dashboard-fade-size))) 100%;
+    }
+    .dashboard-overview::-webkit-scrollbar { width: var(--dashboard-scrollbar-width); }
+}
 
 /* Пайплайн */
 .pipeline {
@@ -670,7 +717,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in
 
 /* Панель файлов */
 .files-panel {
-    flex: 1; min-height: 0;
+    min-height: 0;
     display: flex; flex-direction: column;
     background: var(--bg-app);
     border: 1px solid var(--border-main);
@@ -678,6 +725,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in
     overflow: hidden;
 }
 .files-toolbar {
+    flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 10px 14px;
     border-bottom: 1px solid var(--border-main);
@@ -700,7 +748,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in
 .chip.active b { color: color-mix(in srgb, var(--accent-contrast, #fff) 78%, transparent); }
 .files-toolbar-right { display: flex; align-items: center; gap: 12px; }
 
-.files-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.files-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 6px; }
 .file-row {
     display: flex; align-items: center; gap: 12px;
     padding: 10px 12px;
@@ -792,6 +840,8 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in
 .font-row:hover { background: var(--bg-base); }
 .font-row input { margin: 0; }
 .font-name { flex: 0 1 150px; font-size: 13px; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-open-btn { flex: 0 0 auto; padding: 4px; color: var(--text-secondary); }
+.font-open-btn:hover { color: var(--accent); }
 .font-cyr { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .font-cyr.cyr-yes { background: var(--success-bg); color: var(--success-text); }
 .font-cyr.cyr-no { background: color-mix(in srgb, var(--status-progress) 18%, transparent); color: var(--status-progress); }

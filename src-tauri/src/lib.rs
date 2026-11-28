@@ -13,6 +13,7 @@ use std::process::Command;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 use tauri_plugin_shell::ShellExt;
+use tauri_plugin_opener::OpenerExt;
 use walkdir::WalkDir;
 
 #[tauri::command]
@@ -1409,6 +1410,25 @@ fn get_project_fonts(project_path: String) -> Result<Vec<crate::models::FontInfo
     Ok(list_game_fonts(&game_dir))
 }
 
+/// Открывает шрифт игры системным приложением. Путь принимается только
+/// относительно game/, чтобы кнопка не могла открыть произвольный файл.
+#[tauri::command]
+fn open_font_file(app: tauri::AppHandle, project_path: String, rel_path: String) -> Result<(), String> {
+    let rel = Path::new(&rel_path);
+    if rel.is_absolute() || rel.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("Некорректный путь шрифта".to_string());
+    }
+    let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext != "ttf" && ext != "otf" {
+        return Err("Открывать можно только TTF/OTF шрифты".to_string());
+    }
+    let path = Path::new(&project_path).join("game").join(rel);
+    if !path.is_file() {
+        return Err("Файл шрифта не найден".to_string());
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<String>).map_err(|e| e.to_string())
+}
+
 /// Сканирует game/ на .ttf/.otf и проверяет наличие кириллических глифов через ttf-parser.
 pub fn list_game_fonts(game_dir: &Path) -> Vec<crate::models::FontInfo> {
     let mut fonts = Vec::new();
@@ -2543,7 +2563,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_text_file, write_text_file, scan_project, run_unrpa, discover_source_languages,
             prepare_writable, export_translation, llm_chat_request, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
-            generate_translations, apply_renforge_patch, get_project_fonts, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
+            generate_translations, apply_renforge_patch, get_project_fonts, open_font_file, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
             get_audio_list, import_localized_audio, delete_localized_audio, extract_and_ingest_project,
             migrate_translations,
             
