@@ -34,119 +34,122 @@
               {{ t('hide_translated') }}
             </label>
           </div>
-          <div class="sidebar-list">
-            <template v-for="(block, index) in parsedBlocks" :key="'nav-' + block.id">
-              <div class="sidebar-item"
-                   v-memo="[block.translation, block.confirmed, block.prev_original, getBlockStatus(block), blockVisible(block)]"
-                   @click="focusBlockByIndex(index)"
-                   v-show="blockVisible(block)">
+          <div ref="sidebarScroll" class="sidebar-list">
+            <div class="editor-virtual-list" :style="{ height: sidebarVirtualizer.getTotalSize() + 'px' }">
+              <div v-for="{ item, block, index } in sidebarItems" :key="item.key"
+                   class="sidebar-item editor-virtual-row"
+                   :style="{ height: item.size + 'px', transform: 'translateY(' + item.start + 'px)' }"
+                   @click="navigateToBlock(block.id)">
                 <span class="status-dot" :class="getBlockStatus(block)"></span>
                 <span class="sidebar-index">{{ index + 1 }}</span>
                 <span class="sidebar-id">{{ block.id }}</span>
               </div>
-            </template>
+            </div>
           </div>
         </aside>
 
         <!-- MAIN EDITOR -->
-        <main class="editor-panel">
-          <div class="live-reload-hint">
-            <Icon name="info" :size="16" />
-            <span>{{ t('live_reload_hint') }}</span>
-          </div>
-          <div class="kbd-hint">{{ t('kbd_hint') }}</div>
-
-          <div class="translation-block" 
-               v-for="(block, index) in parsedBlocks" 
-               :key="block.id" 
-               :id="'block-' + block.id" 
-                v-memo="[block.translation, block.confirmed, block.prev_original, block.channel, getBlockStatus(block), blockVisible(block), flashBlockId === block.id]"
-               :class="['status-' + getBlockStatus(block), { 'row-flash': flashBlockId === block.id }]"
-               v-show="blockVisible(block)">
-            <div class="block-header">
-              <div class="block-id-group">
-                <span class="block-id">#{{ index + 1 }}<span v-if="block.line_number"> · {{ t('line_num') }} {{ block.line_number }}</span> | ID: {{ block.id }}</span>
-                <span v-if="block.source" class="src-tag" :class="'src-' + block.source"
-                      :title="block.source === 'ast' ? t('src_ast_hint') : t('src_regex_hint')">{{ block.source === 'ast' ? 'AST' : 'Regex' }}</span>
-                <span v-if="dupInfo(block)" class="dup-badge" :class="{ 'dup-badge-conflict': dupInfo(block).variants > 1 }" :title="dupTitle(block)">
-                  <Icon name="copy" :size="11" />{{ dupInfo(block).count }}<template v-if="dupInfo(block).variants > 1">!</template>
-                </span>
+        <main ref="editorScroll" class="editor-panel">
+          <div class="editor-virtual-list" :style="{ height: editorVirtualizer.getTotalSize() + 'px' }">
+            <div v-for="{ item, block, index } in editorItems" :key="item.key"
+                 :ref="measureEditorRow" :data-index="item.index" :id="block ? 'block-' + block.id : null"
+                 class="editor-virtual-row"
+                 :class="block && ['translation-block', 'status-' + getBlockStatus(block), { 'row-flash': flashBlockId === block.id }]"
+                 :style="{ transform: 'translateY(' + item.start + 'px)' }"
+                 @focusin="block && (focusedBlockId = block.id)"
+                 @focusout="block && onRowBlur($event, block.id)">
+              <div v-if="!block" class="editor-intro">
+                <div class="live-reload-hint">
+                  <Icon name="info" :size="16" />
+                  <span>{{ t('live_reload_hint') }}</span>
+                </div>
+                <div class="kbd-hint">{{ t('kbd_hint') }}</div>
               </div>
-              <div class="card-actions block-actions">
-                <select class="block-channel" :class="{ 'channel-set': block.channel }" :value="block.channel || 'auto'" @change="setChannel(block, $event.target.value)" :title="t('channel_hint')">
-                  <option value="auto">{{ t('channel_auto') }}</option>
-                  <option value="say">{{ t('channel_say') }}</option>
-                  <option value="ui">{{ t('channel_ui') }}</option>
-                  <option value="both">{{ t('channel_both') }}</option>
-                </select>
-                <button v-if="isManualString(block)" class="icon-text-btn" @click="manualEditTarget = block; showAddStringModal = true" :title="t('edit_string')"><Icon name="edit" :size="15" /></button>
-                <button v-if="isManualString(block)" class="icon-text-btn icon-danger" @click="deleteManualString(block)" :title="t('manual_delete')"><Icon name="trash" :size="15" /></button>
-                <button class="icon-text-btn" :class="{ 'confirm-on': block.confirmed }" @click="toggleConfirmed(block)" :title="block.confirmed ? t('confirm_off') : t('confirm_on')"><Icon name="check" :size="15" /></button>
-                <button class="icon-text-btn" @click="copyToClipboard(block)" :title="t('copy_original')"><Icon name="copy" :size="15" /></button>
-                <button class="icon-text-btn" @click="copyOriginal(block)" :title="t('copy_paste_original')"><Icon name="arrow-down" :size="15" /></button>
-                <button class="icon-text-btn" @click="clearTranslation(block)" :title="t('clear_field')"><Icon name="x" :size="15" /></button>
-              </div>
-            </div>
-            
-            <div class="original-text" @click="onOriginalClick(block, $event)">
-              <span v-if="block.who" class="char-prefix original-prefix">
-                <span class="char-mapping-name" v-if="charMap[block.who.trim()]">
-                  {{ charMap[block.who.trim()] }}
-                </span>
-                <span v-else>{{ block.who.trim() }}</span>
-                <span v-if="charMap[block.who.trim()]" class="char-raw">({{ block.who.trim() }})</span>
-              </span>
-              <span class="original-body" v-html="hl(block)"></span>
-            </div>
+              <template v-else>
+                <div class="block-header">
+                  <div class="block-id-group">
+                    <span class="block-id">#{{ index + 1 }}<span v-if="block.line_number"> · {{ t('line_num') }} {{ block.line_number }}</span> | ID: {{ block.id }}</span>
+                    <span v-if="block.source" class="src-tag" :class="'src-' + block.source"
+                          :title="block.source === 'ast' ? t('src_ast_hint') : t('src_regex_hint')">{{ block.source === 'ast' ? 'AST' : 'Regex' }}</span>
+                    <span v-if="dupInfo(block)" class="dup-badge" :class="{ 'dup-badge-conflict': dupInfo(block).variants > 1 }" :title="dupTitle(block)">
+                      <Icon name="copy" :size="11" />{{ dupInfo(block).count }}<template v-if="dupInfo(block).variants > 1">!</template>
+                    </span>
+                  </div>
+                  <div class="card-actions block-actions">
+                    <select class="block-channel" :class="{ 'channel-set': block.channel }" :value="block.channel || 'auto'" @change="setChannel(block, $event.target.value)" :title="t('channel_hint')">
+                      <option value="auto">{{ t('channel_auto') }}</option>
+                      <option value="say">{{ t('channel_say') }}</option>
+                      <option value="ui">{{ t('channel_ui') }}</option>
+                      <option value="both">{{ t('channel_both') }}</option>
+                    </select>
+                    <button v-if="isManualString(block)" class="icon-text-btn" @click="manualEditTarget = block; showAddStringModal = true" :title="t('edit_string')"><Icon name="edit" :size="15" /></button>
+                    <button v-if="isManualString(block)" class="icon-text-btn icon-danger" @click="deleteManualString(block)" :title="t('manual_delete')"><Icon name="trash" :size="15" /></button>
+                    <button class="icon-text-btn" :class="{ 'confirm-on': block.confirmed }" @click="toggleConfirmed(block)" :title="block.confirmed ? t('confirm_off') : t('confirm_on')"><Icon name="check" :size="15" /></button>
+                    <button class="icon-text-btn" @click="copyToClipboard(block)" :title="t('copy_original')"><Icon name="copy" :size="15" /></button>
+                    <button class="icon-text-btn" @click="copyOriginal(block)" :title="t('copy_paste_original')"><Icon name="arrow-down" :size="15" /></button>
+                    <button class="icon-text-btn" @click="clearTranslation(block)" :title="t('clear_field')"><Icon name="x" :size="15" /></button>
+                  </div>
+                </div>
 
-            <!-- Альт-варианты (multi-key): иные формулировки того же текста в языке-источнике.
-                 Перевод один — доставится под всеми вариантами. Здесь только контекст. -->
-            <div v-if="altTexts(block).length" class="alt-variants" :title="t('alt_variant_hint')">
-              <span class="alt-variants-label">{{ t('alt_variant_label') }}:</span>
-              <span v-for="(a, ai) in altTexts(block)" :key="ai" class="alt-variant">{{ a }}</span>
-            </div>
+                <div class="original-text" @click="onOriginalClick(block, $event)">
+                  <span v-if="block.who" class="char-prefix original-prefix">
+                    <span class="char-mapping-name" v-if="charMap[block.who.trim()]">
+                      {{ charMap[block.who.trim()] }}
+                    </span>
+                    <span v-else>{{ block.who.trim() }}</span>
+                    <span v-if="charMap[block.who.trim()]" class="char-raw">({{ block.who.trim() }})</span>
+                  </span>
+                  <span class="original-body" v-html="hl(block)"></span>
+                </div>
 
-            <!-- Конфликт дубликатов (#3): один оригинал переведён по-разному → в игру уйдёт один -->
-            <div v-if="dupInfo(block) && dupInfo(block).variants > 1" class="dup-conflict-warn">
-              <Icon name="alert" :size="14" />
-              <span>{{ t('dup_conflict').replace('{n}', dupInfo(block).variants) }}</span>
-            </div>
+                <!-- Альт-варианты (multi-key): иные формулировки того же текста в языке-источнике.
+                     Перевод один — доставится под всеми вариантами. Здесь только контекст. -->
+                <div v-if="altTexts(block).length" class="alt-variants" :title="t('alt_variant_hint')">
+                  <span class="alt-variants-label">{{ t('alt_variant_label') }}:</span>
+                  <span v-for="(a, ai) in altTexts(block)" :key="ai" class="alt-variant">{{ a }}</span>
+                </div>
 
-            <!-- Перенесено из прошлой версии: показываем прежний оригинал -->
-            <div v-if="getBlockStatus(block) === 'outdated'" class="outdated-diff">
-              <span class="outdated-badge">{{ t('status_outdated') }}</span>
-              <span v-if="block.prev_original === block.original" class="outdated-prev tm-fill-note">{{ t('tm_from_memory') }}</span>
-              <span v-else class="outdated-prev"><b>{{ t('was_label') }}:</b> {{ block.prev_original }}</span>
-              <button class="icon-text-btn" @click="resolveOutdated(block)" :title="t('mark_reviewed')"><Icon name="check" :size="15" /></button>
-            </div>
+                <!-- Конфликт дубликатов (#3): один оригинал переведён по-разному → в игру уйдёт один -->
+                <div v-if="dupInfo(block) && dupInfo(block).variants > 1" class="dup-conflict-warn">
+                  <Icon name="alert" :size="14" />
+                  <span>{{ t('dup_conflict').replace('{n}', dupInfo(block).variants) }}</span>
+                </div>
 
-            <!-- ТЕГИ: клик вставляет тег в перевод; отсутствующие подсвечены -->
-            <div class="tag-chips" v-if="getOriginalTags(block).length > 0">
-              <span class="tag-chips-label">{{ t('tags_label') }}:</span>
-              <button v-for="(tag, ti) in getOriginalTags(block)" :key="ti"
-                      class="tag-chip" :class="{ 'tag-needed': !(block.translation || '').includes(tag) }"
-                      @click="insertAtCaret(block, tag)" :title="t('insert_tag')">{{ tag }}</button>
-            </div>
+                <!-- Перенесено из прошлой версии: показываем прежний оригинал -->
+                <div v-if="getBlockStatus(block) === 'outdated'" class="outdated-diff">
+                  <span class="outdated-badge">{{ t('status_outdated') }}</span>
+                  <span v-if="block.prev_original === block.original" class="outdated-prev tm-fill-note">{{ t('tm_from_memory') }}</span>
+                  <span v-else class="outdated-prev"><b>{{ t('was_label') }}:</b> {{ block.prev_original }}</span>
+                  <button class="icon-text-btn" @click="resolveOutdated(block)" :title="t('mark_reviewed')"><Icon name="check" :size="15" /></button>
+                </div>
 
-            <div class="fake-input-wrapper">
-              <div v-if="block.who" class="char-prefix translated-prefix">{{ block.who.trim() }}</div>
-              <textarea class="transparent-input" 
-                     rows="1"
-                     :id="'ta-' + block.id"
-                     v-autogrow
-                     v-model="block.translation" 
-                     :placeholder="t('input_placeholder')"
-                     @input="onInput(block, $event)"
-                     @keydown="onKeydown($event, index)"
-                     @focus="focusedBlockId = block.id"
-                     @blur="focusedBlockId = null"></textarea>
-            </div>
-            <div class="diagnostics" v-if="diagnose(block).length > 0">
-              <div class="diag" :class="'diag-' + d.severity" v-for="d in diagnose(block)" :key="d.id">
-                <strong>{{ t(d.msgKey) }}</strong>
-                <span class="missing-tag" v-for="(it, i) in d.items" :key="i">{{ it }}</span>
-                <button v-if="d.fixable" class="btn btn-outline diag-fix" @click="fix(block, d.id)">{{ t('diag_fix') }}</button>
-              </div>
+                <!-- ТЕГИ: клик вставляет тег в перевод; отсутствующие подсвечены -->
+                <div class="tag-chips" v-if="getOriginalTags(block).length > 0">
+                  <span class="tag-chips-label">{{ t('tags_label') }}:</span>
+                  <button v-for="(tag, ti) in getOriginalTags(block)" :key="ti"
+                          class="tag-chip" :class="{ 'tag-needed': !(block.translation || '').includes(tag) }"
+                          @click="insertAtCaret(block, tag)" :title="t('insert_tag')">{{ tag }}</button>
+                </div>
+
+                <div class="fake-input-wrapper">
+                  <div v-if="block.who" class="char-prefix translated-prefix">{{ block.who.trim() }}</div>
+                  <textarea class="transparent-input"
+                         rows="1"
+                         :id="'ta-' + block.id"
+                         v-autogrow
+                         v-model="block.translation"
+                         :placeholder="t('input_placeholder')"
+                         @input="onInput(block, $event)"
+                         @keydown="onKeydown($event, block.id)"></textarea>
+                </div>
+                <div class="diagnostics" v-if="diagnose(block).length > 0">
+                  <div class="diag" :class="'diag-' + d.severity" v-for="d in diagnose(block)" :key="d.id">
+                    <strong>{{ t(d.msgKey) }}</strong>
+                    <span class="missing-tag" v-for="(it, i) in d.items" :key="i">{{ it }}</span>
+                    <button v-if="d.fixable" class="btn btn-outline diag-fix" @click="fix(block, d.id)">{{ t('diag_fix') }}</button>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </main>
@@ -175,6 +178,16 @@
                 <button class="glos-del-btn" @click="removeGlossaryTerm(i)" :title="t('clear_field')"><Icon name="trash" :size="14" /></button>
               </div>
             </div>
+
+            <form class="game-context-editor" @submit.prevent="persistGameContext">
+              <label class="game-context-label" for="game-context">{{ t('game_context') }}</label>
+              <p id="game-context-hint" class="glossary-hint">{{ t('game_context_hint') }}</p>
+              <textarea id="game-context" v-model="gameContextDraft" rows="5"
+                        aria-describedby="game-context-hint"></textarea>
+              <button type="submit" class="btn btn-secondary" :disabled="!projectPath || gameContextDraft === gameContext">
+                {{ t('save') }}
+              </button>
+            </form>
           </div>
         </aside>
       </template>
@@ -184,19 +197,32 @@
 
 <script setup>
 import { ref, computed, nextTick, watch, onUnmounted } from 'vue';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual';
 import { 
-    isEditorLoading, parsedBlocks, hideTranslated, 
+    isEditorLoading, parsedBlocks, editorSummary, editorScrollRequest, hideTranslated,
     focusedBlockId, charMap, dupMap, glossary, newTerm, editorDirty, showMsg, editorResizeTick,
     flashBlockId, flashBlock,
-    currentFilePath, MANUAL_FILE, showAddStringModal, manualEditTarget
+    currentFilePath, MANUAL_FILE, showAddStringModal, manualEditTarget, projectPath, gameContext, saveGameContext
 } from '../store.js';
 import { getBlockStatus, getOriginalTags, isManualString, deleteManualString } from '../actions.js';
-import { diagnose, applyFix, clearDiagnostics } from '../diagnostics.js';
+import { diagnose, applyFix, blockState } from '../diagnostics.js';
 import { t } from '../locales.js';
 import Icon from './Icon.vue';
 import EmptyState from './EmptyState.vue';
 
 const glossaryOpen = ref(true);
+const gameContextDraft = ref(gameContext.value);
+watch([projectPath, gameContext], () => { gameContextDraft.value = gameContext.value; });
+
+function persistGameContext() {
+  if (!projectPath.value || gameContextDraft.value === gameContext.value) return;
+  try {
+    saveGameContext(gameContextDraft.value);
+    showMsg('success', t('game_context_saved'));
+  } catch {
+    showMsg('error', t('game_context_save_failed'));
+  }
+}
 
 // Поиск по строкам файла (фильтрует и сайдбар, и основной список). Ищет по тексту
 // оригинала/перевода, ID строки и имени говорящего — без учёта регистра.
@@ -228,82 +254,152 @@ function setChannel(block, val) {
   block.channel = (val === 'auto') ? null : val;
   editorDirty.value = true;
 }
-function blockVisible(block) {
-  // фильтр «скрыть переведённые» (текущий редактируемый блок не прячем; строки с любой
-  // диагностикой — предупреждение/ошибка — тоже не прячем, иначе их не видно и не достичь
-  // навигацией «Предупреждения», хотя значок в шапке горит).
-  if (hideTranslated.value && getBlockStatus(block) === 'translated'
-      && focusedBlockId.value !== block.id && diagnose(block).length === 0) return false;
-  const q = editorSearch.value.trim().toLowerCase();
-  if (q) {
-    const hay = `${block.id}\n${block.original || ''}\n${block.translation || ''}\n${block.who || ''}`.toLowerCase();
-    if (!hay.includes(q)) return false;
-  }
-  return true;
-}
-const matchCount = computed(() =>
-  editorSearch.value.trim() ? parsedBlocks.value.filter(blockVisible).length : 0
-);
+const query = computed(() => editorSearch.value.trim().toLowerCase());
+const fileRows = computed(() => parsedBlocks.value.map((block, index) => ({ block, index })));
+const revealedBlockId = ref(null);
+const navigationBlockId = ref(null);
+const visibleRows = computed(previous => {
+  const search = query.value;
+  const hide = hideTranslated.value;
+  if (!search && !hide) return fileRows.value;
+
+  const rows = fileRows.value.filter(({ block }) => {
+    if (block.id === focusedBlockId.value || block.id === revealedBlockId.value) return true;
+    if (hide) {
+      const { status, hasWarning } = blockState(block);
+      if (status === 'translated' && !hasWarning) return false;
+    }
+    return !search || [block.id, block.original, block.translation, block.who]
+      .some(text => text?.toLowerCase().includes(search));
+  });
+  return previous?.length === rows.length && rows.every((row, index) => row === previous[index]) ? previous : rows;
+});
+const matchCount = computed(() => visibleRows.value.length);
+const rowIndexes = computed(() => new Map(visibleRows.value.map(({ block }, index) => [block.id, index])));
 
 const totalCount = computed(() => parsedBlocks.value.length);
-const doneCount = computed(() => parsedBlocks.value.filter(b => getBlockStatus(b) === 'translated').length);
+const doneCount = computed(() => editorSummary.value.translated);
 const pct = computed(() => totalCount.value ? Math.round((doneCount.value / totalCount.value) * 100) : 0);
 
-// Авто-рост textarea по содержимому
-function resize(el) {
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = el.scrollHeight + 'px';
+const sidebarScroll = ref(null);
+const editorScroll = ref(null);
+const sidebarVirtualizer = useVirtualizer(computed(() => {
+  const rows = visibleRows.value;
+  return {
+    count: rows.length,
+    getScrollElement: () => sidebarScroll.value,
+    getItemKey: index => rows[index].block.id,
+    estimateSize: () => 30,
+    overscan: 8,
+    paddingStart: 8,
+    paddingEnd: 8,
+  };
+}));
+
+const editorItemKey = computed(() => {
+  const rows = visibleRows.value;
+  // The introductory hints scroll with the editor, before the first translation.
+  return index => index === 0 ? 'editor-intro' : 'block:' + rows[index - 1].block.id;
+});
+const editorVirtualizer = useVirtualizer(computed(() => {
+  const pins = [focusedBlockId.value, navigationBlockId.value]
+    .map(id => rowIndexes.value.get(id))
+    .filter(index => index !== undefined)
+    .map(index => index + 1);
+  return {
+    count: visibleRows.value.length + 1,
+    getScrollElement: () => editorScroll.value,
+    getItemKey: editorItemKey.value,
+    estimateSize: index => index === 0 ? 90 : 160,
+    overscan: 5,
+    paddingStart: 25,
+    paddingEnd: 25,
+    gap: 20,
+    // Keep the focused input mounted even when the user scrolls away from it.
+    rangeExtractor: pins.length ? range =>
+      [...new Set([...defaultRangeExtractor(range), ...pins])].sort((a, b) => a - b) : defaultRangeExtractor,
+  };
+}));
+// A row that changes size above the viewport must keep the visible rows in place.
+editorVirtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, list) =>
+  item.end <= (list.scrollOffset ?? 0);
+
+const sidebarItems = computed(() => sidebarVirtualizer.value.getVirtualItems().map(item => ({
+  item, ...visibleRows.value[item.index],
+})));
+const editorItems = computed(() => editorVirtualizer.value.getVirtualItems().map(item => ({
+  item, ...visibleRows.value[item.index - 1],
+})));
+function measureEditorRow(element) {
+  editorVirtualizer.value.measureElement(element);
 }
 
-// Ленивый autogrow: на больших файлах синхронный замер scrollHeight у тысяч textarea
-// при монтировании вызывал шторм reflow (главная причина «долгого открытия»).
-// Теперь подгоняем высоту только когда textarea реально попадает в видимую область
-// (IntersectionObserver), а после первого замера перестаём наблюдать. Видимые на
-// старте блоки подгоняются сразу, остальные — по мере прокрутки.
-const autogrowObserver = typeof IntersectionObserver !== 'undefined'
-  ? new IntersectionObserver((entries, obs) => {
-      for (const e of entries) {
-        if (e.isIntersecting) { visibleTextareas.add(e.target); resize(e.target); obs.unobserve(e.target); }
-      }
-    }, { rootMargin: '300px 0px' })
-  : null;
-const visibleTextareas = new Set();
+watch([query, hideTranslated], () => {
+  revealedBlockId.value = null;
+  editorVirtualizer.value.scrollToOffset(0);
+  sidebarVirtualizer.value.scrollToOffset(0);
+});
+
+const mountedTextareas = new Set();
+const pendingResize = new Set();
+let resizeFrame = 0;
+function scheduleResize(element) {
+  if (!element) return;
+  pendingResize.add(element);
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    const elements = [...pendingResize];
+    pendingResize.clear();
+    // Reset, measure and write in separate passes so a batch needs one layout.
+    for (const input of elements) input.style.height = 'auto';
+    const heights = elements.map(input => input.scrollHeight);
+    elements.forEach((input, index) => { input.style.height = heights[index] + 'px'; });
+  });
+}
 
 const vAutogrow = {
   mounted(el) {
-    if (autogrowObserver) autogrowObserver.observe(el);
-    else nextTick(() => { visibleTextareas.add(el); resize(el); });
+    mountedTextareas.add(el);
+    scheduleResize(el);
   },
-  unmounted(el) { visibleTextareas.delete(el); if (autogrowObserver) autogrowObserver.unobserve(el); },
+  unmounted(el) {
+    mountedTextareas.delete(el);
+    pendingResize.delete(el);
+  },
 };
+
+watch(editorScroll, (element, _, onCleanup) => {
+  if (!element) return;
+  let width = element.clientWidth;
+  const observer = new ResizeObserver(() => {
+    const newWidth = element.clientWidth;
+    if (width === newWidth) return;
+    width = newWidth;
+    mountedTextareas.forEach(scheduleResize);
+  });
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+});
+watch(editorResizeTick, () => mountedTextareas.forEach(scheduleResize), { flush: 'post' });
 
 // Мемоизация подсветки глоссария: highlightGlossary вызывался для КАЖДОГО блока на
 // КАЖДЫЙ ререндер (а ререндер случается при каждом нажатии клавиши). Кэшируем результат
 // по id блока; сбрасываем кэш при смене глоссария или открытии другого файла.
 const hlCache = new Map();
 function hl(block) {
-  let v = hlCache.get(block.id);
-  if (v === undefined) { v = highlightGlossary(block.original); hlCache.set(block.id, v); }
-  return v;
+  const cached = hlCache.get(block.id);
+  if (cached && cached.original === block.original) return cached.html;
+  const html = highlightGlossary(block.original);
+  hlCache.set(block.id, { original: block.original, html });
+  return html;
 }
 watch(glossary, () => hlCache.clear(), { deep: true });
-watch(parsedBlocks, () => { hlCache.clear(); clearDiagnostics(); });
-
-// После пакетного перевода (AI/импорт заполняет многострочные переводы) подгоняем
-// высоту всех видимых textarea — иначе они остаются в одну строку до фокуса.
-watch(editorResizeTick, () => {
-  nextTick(() => {
-    visibleTextareas.forEach(resize);
-  });
-});
-
-onUnmounted(() => { if (autogrowObserver) autogrowObserver.disconnect(); });
 
 function onInput(block, e) {
   editorDirty.value = true;
   if (block.prev_original) block.prev_original = ''; // правка снимает пометку «требует проверки»
-  resize(e.target);
+  scheduleResize(e.target);
 }
 
 function resolveOutdated(block) {
@@ -318,8 +414,7 @@ function toggleConfirmed(block) {
   block.confirmed = !block.confirmed;
   if (block.confirmed && !(block.translation && block.translation.trim()) && (block.original || '').trim()) {
     block.translation = block.original;
-    editorResizeTick.value++;
-    nextTick(() => resize(document.getElementById('ta-' + block.id)));
+    scheduleResize(document.getElementById('ta-' + block.id));
   }
   editorDirty.value = true;
 }
@@ -330,41 +425,81 @@ function fix(block, ruleId) {
   if (res != null && res !== block.translation) {
     block.translation = res;
     editorDirty.value = true;
-    editorResizeTick.value++;
-    nextTick(() => resize(document.getElementById('ta-' + block.id)));
+    scheduleResize(document.getElementById('ta-' + block.id));
   }
 }
 
 // --- Навигация с клавиатуры ---
-function nextIndex(from, untranslatedOnly) {
-  for (let i = from + 1; i < parsedBlocks.value.length; i++) {
-    const b = parsedBlocks.value[i];
-    if (hideTranslated.value && getBlockStatus(b) === 'translated') continue;
-    if (untranslatedOnly && getBlockStatus(b) === 'translated') continue;
-    return i;
+function nextBlockId(fromId, untranslatedOnly) {
+  const rows = visibleRows.value;
+  const start = rowIndexes.value.get(fromId);
+  if (start === undefined) return null;
+  for (let index = start + 1; index < rows.length; index++) {
+    const { block } = rows[index];
+    if ((hideTranslated.value || untranslatedOnly) && getBlockStatus(block) === 'translated') continue;
+    return block.id;
   }
-  return -1;
+  return null;
 }
 
-function focusBlockByIndex(i) {
-  if (i < 0 || i >= parsedBlocks.value.length) return;
-  const b = parsedBlocks.value[i];
-  // Measure only the destination field before centering; measuring every field here
-  // forces a full-file reflow on large scripts.
-  const target = document.getElementById('ta-' + b.id);
-  if (target) resize(target);
-  nextTick(() => {
-    const el = document.getElementById('ta-' + b.id);
-    if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ behavior: 'instant', block: 'center' }); }
-    flashBlock(b.id);
-  });
+function onRowBlur(event, id) {
+  if (focusedBlockId.value === id && !event.currentTarget.contains(event.relatedTarget)) {
+    focusedBlockId.value = null;
+  }
 }
 
-function onKeydown(e, index) {
+let navigationSequence = 0;
+async function navigateToBlock(id, focus = true) {
+  if (revealedBlockId.value !== id) {
+    revealedBlockId.value = null;
+    if (!rowIndexes.value.has(id)) revealedBlockId.value = id;
+  }
+  if (!rowIndexes.value.has(id)) return;
+
+  const sequence = ++navigationSequence;
+  navigationBlockId.value = id;
+  await nextTick();
+  if (sequence !== navigationSequence) return;
+
+  // At this point the pinned row is mounted even if it started outside the viewport.
+  const index = rowIndexes.value.get(id);
+  if (index !== undefined && editorScroll.value) {
+    editorVirtualizer.value.scrollToIndex(index + 1, { align: 'center' });
+    sidebarVirtualizer.value.scrollToIndex(index);
+    if (focus) document.getElementById('ta-' + id)?.focus({ preventScroll: true });
+    flashBlock(id);
+  }
+  navigationBlockId.value = null;
+}
+
+watch([editorScrollRequest, editorScroll], ([request, element]) => {
+  if (!request || !element) return;
+  editorScrollRequest.value = null;
+  if (request.filePath === currentFilePath.value) navigateToBlock(request.id, request.focus);
+}, { flush: 'post' });
+
+watch(parsedBlocks, () => {
+  navigationSequence++;
+  navigationBlockId.value = null;
+  focusedBlockId.value = null;
+  revealedBlockId.value = null;
+  hlCache.clear();
+  editorVirtualizer.value.measure();
+  editorVirtualizer.value.scrollToOffset(0);
+  sidebarVirtualizer.value.scrollToOffset(0);
+});
+
+onUnmounted(() => {
+  navigationSequence++;
+  focusedBlockId.value = null;
+  cancelAnimationFrame(resizeFrame);
+});
+
+function onKeydown(e, id) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    const i = nextIndex(index, e.ctrlKey || e.metaKey);
-    if (i >= 0) focusBlockByIndex(i);
+    const nextId = nextBlockId(id, e.ctrlKey || e.metaKey);
+    if (nextId) navigateToBlock(nextId);
     else e.target.blur();
   } else if (e.key === 'Escape') {
     e.target.blur();
@@ -375,7 +510,7 @@ function onKeydown(e, index) {
 function copyOriginal(block) {
   block.translation = block.original;
   editorDirty.value = true;
-  nextTick(() => resize(document.getElementById('ta-' + block.id)));
+  scheduleResize(document.getElementById('ta-' + block.id));
 }
 async function copyToClipboard(block) {
   try {
@@ -388,7 +523,7 @@ async function copyToClipboard(block) {
 function clearTranslation(block) {
   block.translation = '';
   editorDirty.value = true;
-  nextTick(() => resize(document.getElementById('ta-' + block.id)));
+  scheduleResize(document.getElementById('ta-' + block.id));
 }
 
 // --- Вставка тега/термина в позицию курсора ---
@@ -404,7 +539,7 @@ function insertAtCaret(block, text) {
       el.focus();
       const pos = start + text.length;
       el.setSelectionRange(pos, pos);
-      resize(el);
+      scheduleResize(el);
     }
   });
 }

@@ -1,4 +1,5 @@
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, shallowRef } from 'vue';
+import { blockState } from './diagnostics.js';
 
 // Настройки приложения
 export const uiLang = ref(localStorage.getItem('renforge_ui_lang') || 'en');
@@ -159,6 +160,21 @@ export function closeMsg() {
 
 // Данные проекта
 export const projectPath = ref('');
+export const gameContext = ref('');
+const gameContextKey = computed(() =>
+  projectPath.value ? 'renforge_game_context:' + projectPath.value.replace(/\\/g, '/') : null
+);
+watch(gameContextKey, key => {
+  gameContext.value = key ? localStorage.getItem(key) ?? '' : '';
+}, { flush: 'sync' });
+
+export function saveGameContext(text) {
+  const key = gameContextKey.value;
+  if (!key) return;
+  localStorage.setItem(key, text);
+  gameContext.value = text;
+}
+
 export const isProcessing = ref(false);
 // Идёт экспорт (для показа кнопки «Отмена экспорта» в уведомлении).
 export const isExporting = ref(false);
@@ -173,6 +189,18 @@ export const dupMap = ref({});
 
 // Редактор переводов
 export const parsedBlocks = ref([]);
+export const editorSummary = computed(() => {
+  const summary = { translated: 0, reviewCount: 0, hasErrors: false, hasWarnings: false, hasBulkFixes: false };
+  for (const block of parsedBlocks.value) {
+    const { status, hasWarning, hasBulkFix } = blockState(block);
+    if (status === 'translated') summary.translated++;
+    if (status === 'outdated') summary.reviewCount++;
+    if (status === 'error') summary.hasErrors = true;
+    if (hasWarning) summary.hasWarnings = true;
+    if (hasBulkFix) summary.hasBulkFixes = true;
+  }
+  return summary;
+});
 export const currentFilePath = ref('');
 export const rawFileText = ref('');
 export const isEditorLoading = ref(false);
@@ -192,26 +220,15 @@ export function flashBlock(id) {
   });
 }
 
-// Центрировать редактор на блоке id + подсветить. Высота textarea измеряется лениво
-// только у видимых полей, поэтому переход не вызывает reflow всего большого файла.
-export function scrollToBlock(id) {
-  requestAnimationFrame(() => {
-    const el = document.getElementById('block-' + id);
-    if (el) el.scrollIntoView({ behavior: 'instant', block: 'center' });
-    // content-visibility may materialize cards around the target on this frame;
-    // center once more after that layout pass without measuring the whole file.
-    requestAnimationFrame(() => {
-      const current = document.getElementById('block-' + id);
-      if (current) current.scrollIntoView({ behavior: 'instant', block: 'center' });
-      flashBlock(id);
-    });
-  });
+export const editorScrollRequest = shallowRef(null);
+export function scrollToBlock(id, { focus = true } = {}) {
+  editorScrollRequest.value = { id, focus, filePath: currentFilePath.value };
 }
 export const newTerm = ref({ original: '', translation: '' });
 // Несохранённые изменения в редакторе + время последнего сохранения
 export const editorDirty = ref(false);
 export const lastSavedAt = ref('');
-// Счётчик-сигнал для редактора: бамп заставляет пересчитать высоту всех textarea
+// Счётчик-сигнал для редактора: пересчитать высоту смонтированных textarea
 // (например, после пакетного перевода, который заполняет многострочные переводы).
 export const editorResizeTick = ref(0);
 

@@ -1,3 +1,5 @@
+import { computed, isReactive } from 'vue';
+
 // Единый реестр диагностик строки перевода + автофиксы (по образцу линтера/code actions).
 // Цель: одно место для всех проверок (ошибки/предупреждения) и их починок. Добавить новую
 // проверку = дописать объект-правило. Результат diagnose() мемоизируется по содержимому
@@ -120,44 +122,63 @@ export const RULES = [
     fix: (b) => wrapToFit(b), bulk: false },
 ];
 
-// --- Мемоизация diagnose по содержимому блока ---
-// Cache by block identity so old translation states can be reclaimed by GC.
-// A global string-keyed cache was capped at 4000 entries, causing repeated
-// full-file diagnostic work on large files.
-let _cache = new WeakMap();
-export function clearDiagnostics() { _cache = new WeakMap(); }
+const diagnosticCache = new WeakMap();
+const blockStateCache = new WeakMap();
 
 export function diagnose(block) {
-  const key = block.id + '\u0000' + (block.original || '') + '\u0000' + (block.translation || '');
-  const cached = _cache.get(block);
-  if (cached && cached.key === key) return cached.value;
-  let v = [];
+  const { original, translation, block_type: type } = block;
+  const cached = diagnosticCache.get(block);
+  if (cached && cached.original === original && cached.translation === translation && cached.type === type) {
+    return cached.diagnostics;
+  }
+  const diagnostics = [];
   for (const r of RULES) {
     const items = r.test(block) || [];
     if (!items.length) continue;
     // fixable = фикс РЕАЛЬНО применим к этой строке (вернул непустой результат), а не
     // просто «у правила есть fix». Так кнопка не висит впустую на неисправимых случаях.
     const canFix = r.fix ? (r.fix(block) != null) : false;
-    v.push({ id: r.id, severity: r.severity, msgKey: r.msgKey, items, fixable: canFix, bulkFix: canFix && r.bulk });
+    diagnostics.push({ id: r.id, severity: r.severity, msgKey: r.msgKey, items, fixable: canFix, bulkFix: canFix && r.bulk });
   }
-  _cache.set(block, { key, value: v });
-  return v;
+  diagnosticCache.set(block, { original, translation, type, diagnostics });
+  return diagnostics;
 }
 
-// Есть ли в файле строки, поддающиеся массовому автофиксу (для показа кнопки «Исправить файл»).
-export function hasBulkFixables(blocks) {
-  return (blocks || []).some(b => diagnose(b).some(d => d.bulkFix));
+function calculateBlockState(block, previous) {
+  const diagnostics = diagnose(block);
+  const hasWarning = diagnostics.some(d => d.severity === 'warning');
+  const hasBulkFix = diagnostics.some(d => d.bulkFix);
+  const status = getStatus(block, diagnostics);
+  if (previous?.status === status && previous.hasWarning === hasWarning && previous.hasBulkFix === hasBulkFix) {
+    return previous;
+  }
+  return { status, hasWarning, hasBulkFix };
+}
+
+export function blockState(block) {
+  if (!isReactive(block)) return calculateBlockState(block);
+  let state = blockStateCache.get(block);
+  if (!state) {
+    // Keep progress, filters and QA subscribed to the row's state, not each keystroke.
+    state = computed(previous => calculateBlockState(block, previous));
+    blockStateCache.set(block, state);
+  }
+  return state.value;
 }
 
 // Статус блока: error при любой диагностике severity=error; иначе по содержимому.
 // confirmed (ручная отметка) бьёт правило «перевод == оригиналу», но НЕ бьёт ошибки.
-export function blockStatus(block) {
-  for (const d of diagnose(block)) if (d.severity === 'error') return 'error';
+function getStatus(block, diagnostics) {
+  if (diagnostics.some(d => d.severity === 'error')) return 'error';
   const hasTr = !!(block.translation && block.translation.trim());
   if (block.confirmed && hasTr) return 'translated';
   if (!hasTr || block.translation === block.original) return 'untranslated';
   if (block.prev_original) return 'outdated';
   return 'translated';
+}
+
+export function blockStatus(block) {
+  return blockState(block).status;
 }
 
 // Применить фикс правила к блоку -> исправленный перевод или null.

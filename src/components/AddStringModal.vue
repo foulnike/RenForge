@@ -108,7 +108,7 @@ async function submit() {
   editorResizeTick.value++;
   await nextTick();
   if (origEl.value) origEl.value.focus();
-  scrollToBlock(id);
+  scrollToBlock(id, { focus: false });
 }
 
 function close() {

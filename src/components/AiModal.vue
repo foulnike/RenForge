@@ -132,7 +132,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
-import { isAiModalOpen, parsedBlocks, targetLang, glossary, charMap, showMsg, currentFilePath, editorDirty, editorResizeTick } from '../store.js';
+import { isAiModalOpen, parsedBlocks, targetLang, glossary, gameContext, charMap, showMsg, currentFilePath, editorDirty, editorResizeTick } from '../store.js';
 import { getBlockStatus } from '../actions.js';
 import { stripLeadingPrefix } from '../diagnostics.js';
 import { t } from '../locales.js';
@@ -313,10 +313,12 @@ function buildSystem(count) {
         g = 'GLOSSARY (use these exact terms):\n';
         glossary.value.forEach(term => { g += `  ${term.original} → ${term.translation}\n`; });
     }
-    return (ollamaSystem.value || DEFAULT_SYSTEM)
+    const system = (ollamaSystem.value || DEFAULT_SYSTEM)
         .split('{target_lang}').join(targetLang.value)
         .split('{count}').join(String(count))
         .split('{glossary}').join(g);
+    const context = gameContext.value;
+    return context.trim() ? `${system}\n\nGAME CONTEXT (use this when translating):\n${context}` : system;
 }
 
 // Ручной режим: копирует системный промпт + нумерованный список выбранных строк в буфер.

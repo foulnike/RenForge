@@ -236,7 +236,7 @@ import AccentPicker from './AccentPicker.vue';
 import appLogo from '../assets/app-logo.png';
 import { 
   uiTheme, uiLang, targetLang, targetScript, sourceLang, currentMode, activePopover, isAiModalOpen,
-  parsedBlocks, isEditorLoading, currentFilePath, showSourceModal, showAddStringModal, MANUAL_FILE, showAboutModal,
+  parsedBlocks, editorSummary, isEditorLoading, currentFilePath, showSourceModal, showAddStringModal, MANUAL_FILE, showAboutModal,
   projectPath, hiddenFiles, isProcessing, loadProjectSettings, getFileName, showMsg, showHidden,
   availableLanguages, editorDirty, lastSavedAt, uiAccent, FUNNY_PROMPTS, scrollToBlock, editorResizeTick
 } from '../store.js';
@@ -244,7 +244,7 @@ import {
   refreshProject, exportCSV, exportJSON, importCSV, importJSON, exportPO, importPO, saveFile, getBlockStatus,
   importManualStringsJSON
 } from '../actions.js';
-import { fixFile, hasBulkFixables, diagnose } from '../diagnostics.js';
+import { fixFile, blockState } from '../diagnostics.js';
 
 const predefinedLangs =['russian', 'english', 'spanish', 'french', 'german'];
 const targetLangSelect = ref(targetLang.value === '' ? '' : (predefinedLangs.includes(targetLang.value) ? targetLang.value : 'custom'));
@@ -254,18 +254,18 @@ watch(targetLang, (v) => {
   if (targetLangSelect.value !== desired) targetLangSelect.value = desired;
 });
 
-const hasErrors = computed(() => parsedBlocks.value.some(block => getBlockStatus(block) === 'error'));
-const reviewCount = computed(() => parsedBlocks.value.filter(block => getBlockStatus(block) === 'outdated').length);
+const hasErrors = computed(() => editorSummary.value.hasErrors);
+const reviewCount = computed(() => editorSummary.value.reviewCount);
 const hasReview = computed(() => reviewCount.value > 0);
-const hasFixables = computed(() => hasBulkFixables(parsedBlocks.value));
+const hasFixables = computed(() => editorSummary.value.hasBulkFixes);
 // Состояние индикатора «Проверка»: ошибки -> !, предупреждения (к проверке/UI-варнинги) -> ?, иначе -> ✓.
-const hasWarnDiag = computed(() => parsedBlocks.value.some(b => diagnose(b).some(d => d.severity === 'warning')));
+const hasWarnDiag = computed(() => editorSummary.value.hasWarnings);
 const hasWarnings = computed(() => hasReview.value || hasWarnDiag.value);
 const qaState = computed(() => hasErrors.value ? 'error' : (hasWarnings.value ? 'warn' : 'ok'));
 const qaIcon = computed(() => hasErrors.value ? 'alert' : (hasWarnings.value ? 'help' : 'check'));
 
 function jumpToNextWarning() {
-  const b = parsedBlocks.value.find(x => diagnose(x).some(d => d.severity === 'warning'));
+  const b = parsedBlocks.value.find(x => blockState(x).hasWarning);
   if (b) scrollToBlock(b.id);
 }
 

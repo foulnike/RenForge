@@ -235,7 +235,7 @@ import {
   showHidden, showFontPanel, getFileName, getFolderFromPath, fileStats, MANUAL_FILE, showDeliveryHooksModal,
   showSourceModal, showFilesModal, showUncoveredModal, diagnosticBuild, targetLangCollision,
   showMsg, searchQuery, searchResults, fileNotes, showUpdateModal, showTmModal,
-  scrollToBlock,
+  scrollToBlock, currentMode,
   hiddenImages, hiddenAudio, hiddenFolders, fileSort, sortDir
 } from '../store.js';
 import { prepareProject, buildMod, openEditor, tmFill } from '../actions.js';
@@ -452,8 +452,7 @@ async function handleSearch() {
 async function jumpToFile(result) {
   await openEditor(result.file_path);
   searchQuery.value = ''; searchResults.value = [];
-  // Даём редактору отрисовать блоки, затем центрируемся с финализацией высот.
-  setTimeout(() => scrollToBlock(result.id), 500);
+  if (currentMode.value === 'editor') scrollToBlock(result.id);
 }
 
 // Дефолтный режим для шрифта по текущему целевому языку:
