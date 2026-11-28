@@ -123,6 +123,10 @@ Third-party components:
 
 Full license texts are in `src-tauri/licenses/`, and inside the app: "About" → "Open licenses folder".
 
+## Contact the developer
+
+Ask questions about RenForge or suggest improvements in [Discussions](https://github.com/foulnike/RenForge/discussions). Report bugs in [Issues](https://github.com/foulnike/RenForge/issues). For private inquiries, email [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
+
 ## Credits
 
 > [!WARNING]

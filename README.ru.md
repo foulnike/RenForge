@@ -123,6 +123,10 @@ RenForge распространяется под лицензией **GNU GPL v3
 
 Полные тексты лицензий — в `src-tauri/licenses/`, а в приложении: «О программе» → «Открыть папку лицензий».
 
+## Связь с разработчиком
+
+Вопросы по работе RenForge и предложения по улучшению можно обсудить в [Discussions](https://github.com/foulnike/RenForge/discussions). Об ошибках сообщайте в [Issues](https://github.com/foulnike/RenForge/issues), а для личных обращений пишите на [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
+
 ## Соавторы
 
 > [!WARNING]
