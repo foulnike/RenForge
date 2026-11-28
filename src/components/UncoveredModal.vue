@@ -13,28 +13,27 @@
           <button v-if="query" class="editor-search-clear" @click="query = ''" :title="t('close')"><Icon name="x" :size="13" /></button>
         </div>
         <div class="segmented-control">
-          <button :class="['seg-btn', { active: !showAll }]" @click="showAll = false">
-            {{ t('uncov_filter_candidates') }}<span class="uc-count" v-if="candidateCount"> {{ candidateCount }}</span>
-          </button>
-          <button :class="['seg-btn', { active: showAll }]" @click="showAll = true">
-            {{ t('files_filter_all') }}<span class="uc-count" v-if="entries.length"> {{ entries.length }}</span>
+          <button v-for="filter in filters" :key="filter.id" :class="['seg-btn', { active: selectedFilter === filter.id }]"
+                  :aria-pressed="selectedFilter === filter.id" @click="selectedFilter = filter.id">
+            {{ t(filter.label) }}<span v-if="filter.count" class="uc-count"> {{ filter.count }}</span>
           </button>
         </div>
-        <button class="btn btn-outline" @click="refresh"><Icon name="undo" :size="14" /> {{ t('uncov_refresh') }}</button>
-        <button class="btn btn-outline icon-danger" @click="doClear"><Icon name="trash" :size="14" /> {{ t('uncov_clear') }}</button>
+        <button class="btn btn-outline" :disabled="loading" @click="refresh"><Icon name="undo" :size="14" /> {{ t('uncov_refresh') }}</button>
+        <button class="btn btn-outline icon-danger" :disabled="loading" @click="doClear"><Icon name="trash" :size="14" /> {{ t('uncov_clear') }}</button>
       </div>
 
       <p class="uc-hint">{{ t('uncovered_hint') }}</p>
 
       <div class="uc-body">
         <div v-if="loading" class="uc-status"><span class="uc-spinner"></span> {{ t('loading_editor') }}</div>
-        <div v-else-if="!visible.length" class="uc-status">{{ t('uncov_empty') }}</div>
+        <div v-else-if="!visible.length" class="uc-status">{{ t(entries.length ? 'uncov_no_matches' : 'uncov_empty') }}</div>
         <div v-else class="uc-list">
-          <div v-for="(e, i) in visible" :key="i" class="uc-row">
+          <div v-for="e in visible" :key="e.chan + '\t' + e.text" class="uc-row">
             <span class="uc-chan" :class="'uc-chan-' + e.chan">{{ e.chan }}</span>
             <span class="uc-text" :title="e.text">{{ e.text }}</span>
             <span class="uc-actions">
-              <span v-if="e.in_db" class="uc-badge">{{ t('uncov_in_db') }}</span>
+              <span v-if="e.translated" class="uc-badge uc-badge-delivery">{{ t('uncov_delivery_miss') }}</span>
+              <span v-else-if="e.in_db" class="uc-badge">{{ t('uncov_in_db') }}</span>
               <button v-else class="btn btn-outline uc-add" @click="add(e)" :title="t('cand_add_hint')"><Icon name="plus" :size="13" /> {{ t('manual_add_btn') }}</button>
             </span>
           </div>
@@ -52,41 +51,50 @@ import { addManualString } from '../actions.js';
 import { t } from '../locales.js';
 import Icon from './Icon.vue';
 
-// Отчёт диагностики покрытия: строки, что показались в игре, но не покрыты (roadmap 0.1).
-// Читаем renforge_uncovered.log через read_uncovered (бэкенд сверяет с БД: in_db/translated).
 const entries = ref([]);
 const loading = ref(true);
 const query = ref('');
-const showAll = ref(false); // false = только кандидаты (не в базе); true = всё замеченное
+const selectedFilter = ref('candidates');
+const candidates = computed(() => entries.value.filter(entry => !entry.in_db));
+const deliveryMisses = computed(() => entries.value.filter(entry => entry.in_db && entry.translated));
+const filters = computed(() => [
+  { id: 'candidates', label: 'uncov_filter_candidates', count: candidates.value.length },
+  { id: 'delivery', label: 'uncov_filter_delivery', count: deliveryMisses.value.length },
+  { id: 'all', label: 'files_filter_all', count: entries.value.length },
+]);
 
 async function refresh() {
   loading.value = true;
   try { entries.value = (await invoke('read_uncovered', { projectPath: projectPath.value })) || []; }
-  catch (e) { entries.value = []; }
+  catch (error) { showMsg('error', error.toString()); }
   finally { loading.value = false; }
 }
 onMounted(refresh);
 
-const candidateCount = computed(() => entries.value.filter(e => !e.in_db).length);
 const visible = computed(() => {
-  let arr = showAll.value ? entries.value : entries.value.filter(e => !e.in_db);
+  const rows = selectedFilter.value === 'all' ? entries.value
+    : selectedFilter.value === 'delivery' ? deliveryMisses.value : candidates.value;
   const q = query.value.trim().toLowerCase();
-  if (q) arr = arr.filter(e => (e.text || '').toLowerCase().includes(q));
-  return arr;
+  return q ? rows.filter(entry => entry.text.toLowerCase().includes(q)) : rows;
 });
 
 // Добавить непокрытую строку в «Ручные строки» (перевести потом в редакторе).
 async function add(e) {
   const type = e.chan === 'say' ? 'dialogue' : 'ui';
   try {
-    await addManualString(e.text, '', type, false);
-    e.in_db = true; // уйдёт из фильтра «кандидаты»
+    const id = await addManualString(e.text, '', type, false);
+    if (!id) return;
+    entries.value.forEach(entry => {
+      if (entry.text === e.text) entry.in_db = true;
+    });
     showMsg('success', t('uncov_added'), 2000);
   } catch (err) { showMsg('error', err.toString()); }
 }
 async function doClear() {
+  loading.value = true;
   try { await invoke('clear_uncovered', { projectPath: projectPath.value }); entries.value = []; }
   catch (err) { showMsg('error', err.toString()); }
+  finally { loading.value = false; }
 }
 function close() { showUncoveredModal.value = false; }
 </script>
@@ -109,6 +117,7 @@ function close() { showUncoveredModal.value = false; }
 .uc-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--text-main); }
 .uc-actions { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 10px; }
 .uc-badge { font-size: 10px; color: var(--text-muted); background: color-mix(in srgb, var(--text-muted) 14%, transparent); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.uc-badge-delivery { color: var(--status-progress); background: color-mix(in srgb, var(--status-progress) 14%, transparent); }
 .uc-add { padding: 5px 12px; }
 .uc-status { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 40px 24px; text-align: center; color: var(--text-muted); line-height: 1.5; }
 .uc-spinner { width: 16px; height: 16px; border: 2px solid color-mix(in srgb, var(--text-muted) 35%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; display: inline-block; }

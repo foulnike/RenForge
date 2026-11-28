@@ -1,3 +1,4 @@
+pub mod coverage;
 pub mod db;
 mod llm;
 pub mod error;
@@ -766,37 +767,6 @@ const RENFORGE_RUNTIME: &str = r#"    # --- Канал 1: диалоги и ме
         pass
 "#;
 
-/// Диагностика покрытия (opt-in): no-op заглушка `_renforge_log_uncovered`. Шаблоны каналов
-/// всегда зовут её на промахах; когда диагностика выключена — она ничего не делает.
-const RENFORGE_LOG_NOOP: &str = "    def _renforge_log_uncovered(chan, s):\n        pass\n";
-
-/// Диагностика покрытия (opt-in): реальный логгер. На промахе канала пишет строку (с дедупом
-/// в рамках сессии) в `<basedir>/renforge_uncovered.log` как `chan\t<escaped>`. RenForge затем
-/// сверяет лог с БД и показывает, что видно в игре, но не покрыто. Всё в try/except — не падает.
-const RENFORGE_LOG_DIAG: &str = r#"    # --- Диагностика покрытия: лог непокрытого текста ---
-    _renforge_uncov_seen = set()
-    def _renforge_log_uncovered(chan, s):
-        try:
-            _st = (str, unicode)
-        except NameError:
-            _st = (str,)
-        try:
-            if not isinstance(s, _st) or not s:
-                return
-            _k = (chan, s)
-            if _k in _renforge_uncov_seen:
-                return
-            _renforge_uncov_seen.add(_k)
-            _e = s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
-            import os as _os
-            _p = _os.path.join(config.basedir, "renforge_uncovered.log")
-            _f = open(_p, "ab")
-            _f.write((chan + "\t" + _e + "\n").encode("utf-8"))
-            _f.close()
-        except Exception:
-            pass
-"#;
-
 /// API для пользовательских хуков, доступный в фазе `python early` (словари уже определены).
 const RENFORGE_HOOK_API_EARLY: &str = r#"    # --- RenForge: API для пользовательских хуков ---
     def renforge_tr(s):
@@ -1156,7 +1126,8 @@ pub fn generate_translations_core(project_path: String, target_lang: String, dia
 /// Строит содержимое рантайм-файла перевода (БЕЗ записи/чистки) — общий код для
 /// генерации и для превью «нашей вёрстки» в экспертном просмотре.
 fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) -> Result<(String, BuildCounts), String> {
-    let conn = crate::db::get_db_conn(project_path).map_err(|e| e.to_string())?;
+    let database = crate::db::active_db_path(project_path);
+    let conn = crate::db::open_db(&database).map_err(|e| e.to_string())?;
 
     // Берём переведённые И перенесённые-на-проверку (status='outdated') строки: теперь
     // доставляем и те, и другие — перенос/память видны в игре (иначе их нельзя проверить
@@ -1258,6 +1229,10 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
 
     // === Единый рантайм-файл перевода ===
     let mut out = String::from("# RenForge generated translations (runtime, crash-safe)\n");
+    let coverage_build = diagnostic.then(|| coverage::CoverageBuild::new(&database));
+    if let Some(build) = &coverage_build {
+        build.write_header(&mut out)?;
+    }
 
     // python early: словари + РАННИЙ хук _()/translate_string. Ставим до init-фазы,
     // потому что image/layeredimage с Text(_("...")) (напр. вкладки меню Refuge of Embers:
@@ -1281,9 +1256,7 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
     }
     out.push_str("    }\n");
 
-    // 2.5) Диагностика покрытия (opt-in): всегда определяем `_renforge_log_uncovered` — реальный
-    // логгер при диагностической сборке, иначе no-op. Шаблоны каналов зовут его на промахах.
-    out.push_str(if diagnostic { RENFORGE_LOG_DIAG } else { RENFORGE_LOG_NOOP });
+    coverage::write_logger(&mut out, coverage_build.as_ref());
 
     // 3) Ранний языконезависимый хук _()/translate_string + store._/__
     out.push_str(RENFORGE_EARLY_HOOK);
@@ -1313,87 +1286,6 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
     Ok((out, BuildCounts { say: say_map.len(), ui: strings_map.len(), review: review_keys.len(), skipped_bad }))
 }
 
-
-/// Одна строка из лога непокрытого (диагностика покрытия). `in_db` — есть ли оригинал в БД
-/// активной пары; `translated` — переведён ли он. Ценные — те, что НЕ в БД: их извлечение/
-/// доставка не покрыла, кандидаты в ручные строки.
-#[derive(serde::Serialize)]
-pub struct UncoveredEntry {
-    pub chan: String,       // say | ui | input | uitext
-    pub text: String,
-    pub in_db: bool,
-    pub translated: bool,
-}
-
-/// Разэкранирование строки из лога (`\\`, `\n`, `\r`, `\t`).
-fn unescape_log(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut it = s.chars();
-    while let Some(c) = it.next() {
-        if c == '\\' {
-            match it.next() {
-                Some('n') => out.push('\n'),
-                Some('r') => out.push('\r'),
-                Some('t') => out.push('\t'),
-                Some('\\') => out.push('\\'),
-                Some(o) => { out.push('\\'); out.push(o); }
-                None => out.push('\\'),
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-/// Диагностика покрытия: читает `<project>/renforge_uncovered.log` (пишется рантайм-логгером
-/// при диагностической сборке), дедуплицирует и сверяет с БД активной пары. Возвращает строки,
-/// ВИДИМЫЕ в игре; те, что НЕ в БД (`in_db=false`) — кандидаты (извлечение их не поймало).
-#[tauri::command]
-fn read_uncovered(project_path: String) -> Result<Vec<UncoveredEntry>, String> {
-    let log_path = std::path::Path::new(&project_path).join("renforge_uncovered.log");
-    let content = match std::fs::read_to_string(&log_path) {
-        Ok(c) => c,
-        Err(_) => return Ok(Vec::new()),
-    };
-    // Оригиналы из БД: original -> есть ли непустой перевод.
-    let mut db: HashMap<String, bool> = HashMap::new();
-    if let Ok(conn) = crate::db::get_db_conn(&project_path) {
-        if let Ok(mut stmt) = conn.prepare(
-            "SELECT original, MAX(CASE WHEN status='translated' AND translation IS NOT NULL AND translation != '' THEN 1 ELSE 0 END) \
-             FROM translations GROUP BY original"
-        ) {
-            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1).unwrap_or(0) == 1))) {
-                for row in rows.flatten() { db.insert(row.0, row.1); }
-            }
-        }
-    }
-    let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for line in content.lines() {
-        if line.is_empty() { continue; }
-        let mut parts = line.splitn(2, '\t');
-        let chan = parts.next().unwrap_or("").to_string();
-        let text = match parts.next() { Some(e) => unescape_log(e), None => continue };
-        if !seen.insert((chan.clone(), text.clone())) { continue; }
-        let (in_db, translated) = match db.get(&text) {
-            Some(&t) => (true, t),
-            None => (false, false),
-        };
-        out.push(UncoveredEntry { chan, text, in_db, translated });
-    }
-    Ok(out)
-}
-
-/// Диагностика покрытия: удалить лог непокрытого (сброс перед новым прогоном).
-#[tauri::command]
-fn clear_uncovered(project_path: String) -> Result<(), String> {
-    let log_path = std::path::Path::new(&project_path).join("renforge_uncovered.log");
-    if log_path.exists() {
-        std::fs::remove_file(&log_path).map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
 
 #[tauri::command]
 fn apply_renforge_patch(
@@ -1649,7 +1541,7 @@ fn is_renforge_workfile(rel: &str) -> bool {
     let r = rel.replace('\\', "/");
     r == ".renforge" || r.starts_with(".renforge/") || r.contains("/.renforge/")
         || r == "renforge.db" || r.starts_with("renforge.db")
-        || r == "renforge_ast.json" || r == "renforge_native.json"
+        || r == "renforge_ast.json" || r == "renforge_native.json" || r == coverage::LOG_NAME
         // Отключённый оригинальный архив (наш бэкап после распаковки .rpa) — в полной игре
         // он мёртвый груз: контент уже лежит распакованным. Игре он не нужен.
         || r.ends_with(".renforge-disabled")
@@ -2528,7 +2420,7 @@ pub fn run() {
             tm::tm_contribute, tm::tm_fill, tm::tm_list, tm::tm_upsert, tm::tm_delete, tm::tm_count, tm::tm_clear,
             preview_generated_translations, decompile_rpyc,
             get_delivery_hooks, save_delivery_hooks, validate_delivery_hook,
-            read_uncovered, clear_uncovered
+            coverage::read_uncovered, coverage::clear_uncovered
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -2566,6 +2458,7 @@ mod tests {
         assert!(is_renforge_workfile("renforge.db"));
         assert!(is_renforge_workfile("renforge.db-wal"));
         assert!(is_renforge_workfile("renforge_ast.json"));
+        assert!(is_renforge_workfile(coverage::LOG_NAME));
         // обычные файлы игры — НЕ служебные (должны экспортироваться)
         assert!(!is_renforge_workfile("game/script.rpyc"));
         assert!(!is_renforge_workfile("game/renforge_translations.rpy")); // часть мода, копируется

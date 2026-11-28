@@ -30,7 +30,7 @@ pub fn pair_name(source: &str, target: &str) -> String {
 
 /// Путь к активной БД: указатель .renforge/active -> .renforge/<pair>.db.
 /// Если указателя нет — legacy fallback на project/renforge.db (старые проекты).
-fn active_db_path(project_path: &str) -> std::path::PathBuf {
+pub(crate) fn active_db_path(project_path: &str) -> std::path::PathBuf {
     let dir = renforge_dir(project_path);
     if let Ok(pair) = std::fs::read_to_string(dir.join("active")) {
         let pair = pair.trim();
@@ -42,7 +42,10 @@ fn active_db_path(project_path: &str) -> std::path::PathBuf {
 }
 
 pub fn get_db_conn(project_path: &str) -> Result<Connection, AppError> {
-    let db_path = active_db_path(project_path);
+    open_db(&active_db_path(project_path))
+}
+
+pub(crate) fn open_db(db_path: &Path) -> Result<Connection, AppError> {
     if let Some(parent) = db_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
