@@ -30,14 +30,18 @@
 
               <!-- ПРОМПТ (сворачиваемый) -->
               <div class="ai-disclosure">
-                  <button class="ai-disclosure-head" @click="showPromptSettings = !showPromptSettings">
+                  <button id="ai-prompt-toggle" class="ai-disclosure-head" type="button"
+                          :aria-expanded="showPromptSettings" aria-controls="ai-prompt-settings"
+                          @click="showPromptSettings = !showPromptSettings">
                       <Icon name="edit" :size="14" />
                       <span>{{ t('ai_prompt_settings') }}</span>
                       <span class="ai-chevron">{{ showPromptSettings ? '▾' : '▸' }}</span>
                   </button>
-                  <div v-if="showPromptSettings" class="ai-disclosure-body">
-                      <label class="ai-field-label">{{ t('ai_system_label') }}</label>
-                      <textarea class="ai-system-input" v-model="ollamaSystem" @change="saveAiSettings" rows="8"></textarea>
+                  <div v-show="showPromptSettings" id="ai-prompt-settings" class="ai-disclosure-body"
+                       role="region" aria-labelledby="ai-prompt-toggle" tabindex="0">
+                      <label class="ai-field-label" for="ai-system-prompt">{{ t('ai_system_label') }}</label>
+                      <textarea id="ai-system-prompt" class="ai-system-input" v-model="ollamaSystem"
+                                @change="saveAiSettings" rows="8"></textarea>
                       <p class="ai-prompt-hint">{{ t('ai_prompt_hint') }}</p>
                       <div class="ai-chunk-row" v-if="aiTab !== 'manual'">
                           <label>{{ t('ai_chunk_size') }}</label>
@@ -79,10 +83,28 @@
                       <input type="password" v-model="apiKey" @change="saveApiSettings" placeholder="sk-..." autocomplete="off" />
                       <label>{{ t('ai_model') }}</label>
                       <input type="text" v-model="apiModel" @change="saveApiSettings" placeholder="gpt-4o-mini" />
-                      <label>{{ t('ai_temperature') }}</label>
-                      <div class="ai-temp-row">
-                          <input type="range" v-model="apiTemp" min="0" max="1.5" step="0.05" @change="saveApiSettings" />
-                          <span class="ai-temp-val">{{ Number(apiTemp).toFixed(2) }}</span>
+                      <template v-if="apiEffortLevels.length">
+                          <label for="ai-api-effort">{{ t('ai_api_effort') }}</label>
+                          <select id="ai-api-effort" class="settings-select" v-model="selectedApiEffort">
+                              <option value="">{{ apiDefaultEffortLabel }}</option>
+                              <option v-for="level in apiEffortLevels" :key="level" :value="level">{{ level }}</option>
+                          </select>
+                      </template>
+                      <template v-if="apiTemperatureAvailable">
+                          <label for="ai-api-temperature">{{ t('ai_temperature') }}</label>
+                          <div class="ai-temp-row">
+                              <input id="ai-api-temperature" type="range" :value="apiTemperatureValue"
+                                     min="0" :max="apiCapabilities.temperatureMax" step="0.05"
+                                     @input="apiTemp = $event.target.valueAsNumber" @change="saveApiModelSettings" />
+                              <span class="ai-temp-val">{{ apiTemperatureValue.toFixed(2) }}</span>
+                          </div>
+                      </template>
+                      <div v-if="apiCapabilitiesLoading || apiCapabilitiesUnavailable" class="ai-api-capabilities">
+                          <p class="ai-prompt-hint" role="status">
+                              {{ t(apiCapabilitiesLoading ? 'ai_api_capabilities_loading' : 'ai_api_capabilities_unavailable') }}
+                          </p>
+                          <button v-if="apiCapabilitiesUnavailable" type="button" class="btn btn-secondary"
+                                  @click="loadApiCapabilities(true)">{{ t('ai_api_capabilities_check') }}</button>
                       </div>
                   </div>
                   <p class="ai-prompt-hint ai-ollama-hint">{{ t('ai_api_hint') }}</p>
@@ -130,7 +152,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { isAiModalOpen, parsedBlocks, targetLang, glossary, gameContext, charMap, showMsg, currentFilePath, editorDirty, editorResizeTick } from '../store.js';
 import { getBlockStatus } from '../actions.js';
@@ -173,7 +195,85 @@ const chunkSize = ref(parseInt(localStorage.getItem('renforge_ai_chunk')) || 25)
 const apiUrl = ref(localStorage.getItem('renforge_api_url') || 'https://api.openai.com/v1');
 const apiKey = ref(localStorage.getItem('renforge_api_key') || '');
 const apiModel = ref(localStorage.getItem('renforge_api_model') || 'gpt-4o-mini');
-const apiTemp = ref(parseFloat(localStorage.getItem('renforge_api_temp')) || 0.3);
+const previousApiTemp = Number.parseFloat(localStorage.getItem('renforge_api_temp'));
+const defaultApiTemp = Number.isFinite(previousApiTemp) ? Math.min(2, Math.max(0, previousApiTemp)) : 0.3;
+const apiTemp = ref(defaultApiTemp);
+const apiEffort = ref('');
+const apiCapabilities = ref(null);
+const apiCapabilitiesLoading = ref(false);
+const apiCapabilitiesUnavailable = ref(false);
+const apiSettingsKey = computed(() => 'renforge_api_model_settings:' + JSON.stringify([
+    apiUrl.value.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, ''),
+    apiModel.value.trim(),
+]));
+
+function loadApiModelSettings() {
+    apiTemp.value = defaultApiTemp;
+    apiEffort.value = '';
+    try {
+        const settings = JSON.parse(localStorage.getItem(apiSettingsKey.value) || '{}');
+        if (Number.isFinite(settings?.temperature)) apiTemp.value = Math.min(2, Math.max(0, settings.temperature));
+        if (typeof settings?.effort === 'string') apiEffort.value = settings.effort;
+    } catch {
+        // A damaged preference falls back to provider defaults for effort.
+    }
+}
+
+function saveApiModelSettings() {
+    localStorage.setItem(apiSettingsKey.value, JSON.stringify({ temperature: apiTemp.value, effort: apiEffort.value }));
+}
+watch(apiSettingsKey, loadApiModelSettings, { immediate: true, flush: 'sync' });
+
+const apiEffortLevels = computed(() => apiCapabilities.value?.effortLevels || []);
+const selectedApiEffort = computed({
+    get: () => apiEffortLevels.value.includes(apiEffort.value) ? apiEffort.value : '',
+    set: value => {
+        apiEffort.value = value;
+        saveApiModelSettings();
+    },
+});
+const apiDefaultEffortLabel = computed(() => {
+    const level = apiCapabilities.value?.defaultEffort;
+    return level ? `${t('ai_api_default')} (${level})` : t('ai_api_default');
+});
+const apiTemperatureAvailable = computed(() => {
+    const capabilities = apiCapabilities.value;
+    return capabilities?.temperatureMax != null && (!capabilities.temperatureWithoutReasoning
+        || (selectedApiEffort.value || capabilities.defaultEffort) === 'none');
+});
+const apiTemperatureValue = computed(() => Math.min(apiTemp.value, apiCapabilities.value?.temperatureMax ?? 2));
+let apiLookupVersion = 0;
+
+async function loadApiCapabilities(authenticate = false) {
+    const version = ++apiLookupVersion;
+    apiCapabilitiesLoading.value = true;
+    apiCapabilitiesUnavailable.value = false;
+    try {
+        const capabilities = await invoke('llm_api_capabilities', {
+            baseUrl: apiUrl.value.trim(),
+            model: apiModel.value.trim(),
+            apiKey: authenticate ? apiKey.value.trim() || null : null,
+        });
+        if (version !== apiLookupVersion) return;
+        apiCapabilities.value = capabilities;
+        apiCapabilitiesUnavailable.value = !capabilities;
+    } catch {
+        if (version === apiLookupVersion) apiCapabilitiesUnavailable.value = true;
+    } finally {
+        if (version === apiLookupVersion) apiCapabilitiesLoading.value = false;
+    }
+}
+
+watch([aiTab, apiUrl, apiModel], ([tab, url, model], _, onCleanup) => {
+    apiLookupVersion++;
+    apiCapabilities.value = null;
+    apiCapabilitiesLoading.value = false;
+    apiCapabilitiesUnavailable.value = false;
+    if (tab !== 'api' || !url.trim() || !model.trim()) return;
+    apiCapabilitiesLoading.value = true;
+    const timer = setTimeout(loadApiCapabilities, 250);
+    onCleanup(() => clearTimeout(timer));
+}, { flush: 'sync' });
 const isApiTranslating = ref(false);
 // Флаг отмены чанкового перевода: проверяется между порциями (текущая порция дорабатывается).
 const aiCancel = ref(false);
@@ -392,19 +492,22 @@ function saveApiSettings() {
     localStorage.setItem('renforge_api_url', apiUrl.value);
     localStorage.setItem('renforge_api_key', apiKey.value);
     localStorage.setItem('renforge_api_model', apiModel.value);
-    localStorage.setItem('renforge_api_temp', apiTemp.value);
 }
 
 async function runApiLLM() {
     saveApiSettings();
+    const settings = {
+        baseUrl: apiUrl.value.trim(),
+        apiKey: apiKey.value,
+        model: apiModel.value.trim(),
+        temperature: apiTemperatureAvailable.value ? apiTemperatureValue.value : null,
+        reasoningEffort: selectedApiEffort.value || null,
+    };
     await runChunked(async (system, userPrompt) => {
         return await invoke('llm_chat_request', {
-            baseUrl: apiUrl.value,
-            apiKey: apiKey.value,
-            model: apiModel.value,
+            ...settings,
             system,
             user: userPrompt,
-            temperature: parseFloat(apiTemp.value) || 0,
         });
     }, isApiTranslating);
 }

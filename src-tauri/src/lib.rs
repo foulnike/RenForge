@@ -1,4 +1,5 @@
 pub mod db;
+mod llm;
 pub mod error;
 pub mod models;
 pub mod tm;
@@ -2088,62 +2089,6 @@ fn list_game_files(project_path: String) -> Result<Vec<GameFileInfo>, String> {
     Ok(seen.into_values().collect())
 }
 
-/// Запрос к OpenAI-совместимому LLM API (chat/completions). Идёт через Rust (reqwest),
-/// чтобы обойти CORS вебвью и не светить ключ в браузерном контексте. base_url — корень
-/// API (напр. https://api.openai.com/v1 или https://openrouter.ai/api/v1); /chat/completions
-/// дописывается автоматически. api_key пустой — для локальных эндпоинтов без авторизации.
-#[tauri::command]
-async fn llm_chat_request(
-    base_url: String,
-    api_key: String,
-    model: String,
-    system: String,
-    user: String,
-    temperature: f32,
-) -> Result<String, String> {
-    let mut url = base_url.trim().trim_end_matches('/').to_string();
-    if url.is_empty() { return Err("Не указан URL API.".to_string()); }
-    if !url.ends_with("/chat/completions") {
-        url.push_str("/chat/completions");
-    }
-    let body = serde_json::json!({
-        "model": model,
-        "temperature": temperature,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user}
-        ]
-    });
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(180))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let mut req = client.post(&url).json(&body);
-    if !api_key.trim().is_empty() {
-        req = req.bearer_auth(api_key.trim());
-    }
-    let resp = req.send().await.map_err(|e| format!("Сетевая ошибка: {}", e))?;
-    let status = resp.status();
-    let text = resp.text().await.map_err(|e| e.to_string())?;
-    let json: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
-        let preview: String = text.chars().take(300).collect();
-        format!("Некорректный ответ API (HTTP {}): {}", status.as_u16(), preview)
-    })?;
-    if let Some(err) = json.get("error") {
-        let msg = err.get("message").and_then(|m| m.as_str()).unwrap_or("неизвестная ошибка API");
-        return Err(format!("API: {}", msg));
-    }
-    let content = json.get("choices")
-        .and_then(|c| c.get(0))
-        .and_then(|c| c.get("message"))
-        .and_then(|m| m.get("content"))
-        .and_then(|c| c.as_str());
-    match content {
-        Some(s) => Ok(s.to_string()),
-        None => Err(format!("Ответ без choices[0].message.content (HTTP {})", status.as_u16())),
-    }
-}
-
 /// Удаляет внедрённый в игру мод RenForge (текст-доставку), возвращая игру к оригиналу.
 /// Удаляет: патч, рантайм-перевод, встроенные шрифты RenForge, кэш; сбрасывает указатель
 /// built. НЕ трогает: БД переводов (.renforge — работа сохраняется) и локализованные
@@ -2562,7 +2507,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             read_text_file, write_text_file, scan_project, run_unrpa, discover_source_languages,
-            prepare_writable, export_translation, llm_chat_request, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
+            prepare_writable, export_translation, llm::llm_chat_request, llm::llm_api_capabilities, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
             generate_translations, apply_renforge_patch, get_project_fonts, open_font_file, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
             get_audio_list, import_localized_audio, delete_localized_audio, extract_and_ingest_project,
             migrate_translations,
