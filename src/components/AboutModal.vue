@@ -40,7 +40,7 @@ import Icon from './Icon.vue';
 import appLogo from '../assets/app-logo.png';
 import { checkForAppUpdate } from '../updater.js';
 
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 
 // Английская атрибуция-фолбэк (на случай, если ресурс не прочитался, напр. в dev).
 const FALLBACK = `RenForge v${APP_VERSION} — GPL-3.0 — (c) foulnike

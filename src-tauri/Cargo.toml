@@ -1,6 +1,6 @@
 [package]
 name = "renforge"
-version = "1.3.3"
+version = "1.3.4"
 description = "A standalone tool for modding and translating Ren'Py visual novels"
 authors = ["foulnike"]
 edition = "2021"

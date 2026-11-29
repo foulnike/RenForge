@@ -2,6 +2,17 @@
 
 [Русский](CHANGELOG.md) · **English**
 
+## [1.3.4]
+
+### Fixed
+
+- Ren’Py interpolation now supports triple quotes, multiline and adjacent string literals, escape sequences, and nested calls. The editor and mod build apply the same syntax checks (#9).
+- Font choices persist across restarts for each game and language pair. Choosing Keep removes the previous font replacement when the mod is rebuilt (#11).
+
+### Documentation
+
+- Added links to Discussions, Issues, and the developer’s email in both READMEs.
+
 ## [1.3.3]
 
 ### Added
