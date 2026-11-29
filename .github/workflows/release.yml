@@ -15,6 +15,36 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Prepare release notes
+        id: release_notes
+        shell: pwsh
+        run: |
+          $config = Get-Content -LiteralPath src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $config.version
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cne "v$version") { throw 'Tag version does not match tauri.conf.json' }
+
+          $heading = [regex]::Escape("## [$version]")
+          $section = "(?ms)^$heading[ \t]*\r?\n(.*?)(?=^##[ \t]|\z)"
+          $notes = @{}
+          foreach ($path in 'CHANGELOG.md', 'CHANGELOG.en.md') {
+            $changelog = Get-Content -LiteralPath $path -Raw -Encoding utf8
+            $match = [regex]::Match($changelog, $section)
+            $notes[$path] = $match.Groups[1].Value.Trim()
+            if (!$match.Success -or !$notes[$path]) { throw "Missing changelog section for $version in $path" }
+          }
+
+          $anchor = $version.ToLowerInvariant() -replace '[^a-z0-9_-]', ''
+          $englishUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$tag/CHANGELOG.en.md#$anchor"
+          $delimiter = "notes_$([guid]::NewGuid().ToString('N'))"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @(
+            "body<<$delimiter"
+            $notes['CHANGELOG.md']
+            ''
+            "[English changelog]($englishUrl)"
+            $delimiter
+          )
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -27,13 +57,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate tag version
-        shell: pwsh
-        run: |
-          $config = Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json
-          $tagVersion = "${{ github.ref_name }}".TrimStart('v')
-          if ($config.version -ne $tagVersion) { throw "Tag version does not match tauri.conf.json" }
-
       - name: Build and publish Tauri release
         uses: tauri-apps/tauri-action@v1
         env:
@@ -43,10 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: RenForge ${{ github.ref_name }}
-          releaseBody: |
-            Автоматический релиз RenForge.
-
-            Установщик и updater-артефакты собраны GitHub Actions.
+          releaseBody: ${{ steps.release_notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: true
