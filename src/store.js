@@ -254,7 +254,7 @@ export function getProjectKey(baseKey) {
   return `${baseKey}_${projectPath.value.replace(/[^a-zA-Z0-9]/g, '_')}`;
 }
 
-function safeParseJSON(key, defaultVal = '[]') {
+export function safeParseJSON(key, defaultVal = '[]') {
   try { return JSON.parse(localStorage.getItem(key) || defaultVal); } 
   catch (e) { return JSON.parse(defaultVal); }
 }

@@ -89,7 +89,7 @@
               <button class="btn btn-secondary icon-only-btn" :class="{ active: diagnosticBuild }" @click="diagnosticBuild = !diagnosticBuild" :title="t('diag_build')"><Icon name="eye" :size="16" /></button>
               <button class="btn btn-secondary icon-only-btn" @click="showUncoveredModal = true" :title="t('uncovered_title')"><Icon name="search" :size="16" /></button>
               <button class="btn btn-secondary icon-only-btn" :class="{ active: showFontPanel }" @click="showFontPanel = !showFontPanel" :title="t('fonts')"><Icon name="font" :size="16" /></button>
-              <button class="btn btn-primary pipe-btn" :disabled="!extracted || isProcessing" @click="doBuildMod">{{ t('build_mod_btn') }}</button>
+              <button class="btn btn-primary pipe-btn" :disabled="!extracted || isProcessing || fontsLoading" @click="doBuildMod">{{ t('build_mod_btn') }}</button>
             </div>
           </div>
         </div>
@@ -108,7 +108,7 @@
                 <span v-for="s in f.scripts" :key="s" class="font-cyr cyr-yes" :class="{ 'is-target': s === targetScript }">{{ scriptLabel(s) }} ✓</span>
                 <span v-if="targetScript && !f.scripts.includes(targetScript)" class="font-cyr cyr-no is-target">{{ scriptLabel(targetScript) }} ✗</span>
               </span>
-              <select class="settings-select font-target-select" v-model="f.mode" @change="onFontMode(f)">
+              <select class="settings-select font-target-select" :value="f.mode" :disabled="isProcessing" @change="onFontMode(f, $event)">
                 <option value="keep">{{ t('font_keep') }}</option>
                 <option value="default">{{ t('font_default_dejavu') }}</option>
                 <option value="custom">{{ f.mode === 'custom' && f.targetName ? f.targetName : t('font_custom') }}</option>
@@ -223,7 +223,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { ref, shallowRef, computed, onMounted, watch, nextTick } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { t } from '../locales.js';
@@ -236,11 +236,10 @@ import {
   showSourceModal, showFilesModal, showUncoveredModal, diagnosticBuild, targetLangCollision,
   showMsg, searchQuery, searchResults, fileNotes, showUpdateModal, showTmModal,
   scrollToBlock, currentMode,
-  hiddenImages, hiddenAudio, hiddenFolders, fileSort, sortDir
+  hiddenImages, hiddenAudio, hiddenFolders, fileSort, sortDir, safeParseJSON
 } from '../store.js';
 import { prepareProject, buildMod, openEditor, tmFill } from '../actions.js';
 
-const projectFonts = ref([]);
 const langsReady = computed(() => !!sourceLang.value && !!targetLang.value);
 // Текст предупреждения о мультиязычной коллизии (roadmap 1.2): подставляем имя языка в {lang}.
 const collisionMsg = computed(() => t('lang_collision_warn').replace(/\{lang\}/g, targetLang.value));
@@ -465,47 +464,89 @@ function defaultModeFor(f) {
   return 'keep';
 }
 
-// Пользователь выбрал режим подмены для конкретного шрифта.
-// 'custom' — открываем диалог выбора своего файла; отмена → возврат к дефолту.
-async function onFontMode(f) {
-  if (f.mode !== 'custom') {
-    f.targetPath = ''; f.targetName = '';
-    return;
-  }
+const gameFonts = shallowRef([]);
+const fontChoices = shallowRef({});
+const fontsLoading = ref(false);
+let fontsLoadedFor = null;
+let fontLoadId = 0;
+
+const fontChoicesKey = computed(() => projectPath.value ? 'renforge_font_choices:' + JSON.stringify([
+  projectPath.value.replace(/\\/g, '/').replace(/\/+$/, ''),
+  sourceLang.value, targetLang.value,
+]) : null);
+
+watch(fontChoicesKey, key => {
+  const stored = key && safeParseJSON(key, '{}');
+  fontChoices.value = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+}, { immediate: true, flush: 'sync' });
+
+const projectFonts = computed(() => gameFonts.value.map(font => {
+  const saved = Object.hasOwn(fontChoices.value, font.rel_path) ? fontChoices.value[font.rel_path] : null;
+  const targetPath = saved?.mode === 'custom' && typeof saved.targetPath === 'string' ? saved.targetPath : '';
+  const mode = targetPath ? 'custom' : ['keep', 'default'].includes(saved?.mode) ? saved.mode : defaultModeFor(font);
+  return { ...font, mode, targetPath, targetName: getFileName(targetPath) };
+}));
+
+async function onFontMode(font, event) {
+  const select = event.target;
+  const mode = select.value;
+  const key = fontChoicesKey.value;
+  select.value = font.mode;
+  if (!key || isProcessing.value || mode === font.mode) return;
   try {
-    const selected = await openDialog({ multiple: false, filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
-    if (selected) {
-      f.targetPath = selected;
-      f.targetName = getFileName(selected);
-    } else {
-      // отмена — откатываем выбор
-      f.mode = f.defaultMode;
-      f.targetPath = ''; f.targetName = '';
+    let choice = { mode };
+    if (mode === 'custom') {
+      const targetPath = await openDialog({ multiple: false, filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
+      if (!targetPath || key !== fontChoicesKey.value) return;
+      choice = { mode, targetPath };
     }
+    const choices = { ...fontChoices.value, [font.rel_path]: choice };
+    localStorage.setItem(key, JSON.stringify(choices));
+    fontChoices.value = choices;
   } catch (e) {
     showMsg('error', e.toString());
-    f.mode = f.defaultMode;
   }
 }
 
 async function doBuildMod() {
+  if (isProcessing.value || fontsLoading.value) return;
+  const key = fontChoicesKey.value;
+  if (fontsLoadedFor !== projectPath.value && !(await loadProjectFonts(true))) return;
+  if (key !== fontChoicesKey.value || !extracted.value || isProcessing.value) return;
   const fontRemaps = projectFonts.value
     .filter(f => f.mode !== 'keep')
-    .filter(f => !(f.mode === 'custom' && !f.targetPath))
     .map(f => ({ source: f.rel_path, target: f.mode === 'custom' ? f.targetPath : null }));
   await buildMod(fontRemaps);
   loadAssetStats();
 }
 
-async function loadProjectFonts() {
-  if (!projectPath.value || !extracted.value) { projectFonts.value = []; return; }
+async function loadProjectFonts(reportError = false) {
+  const id = ++fontLoadId;
+  const path = projectPath.value;
+  if (fontsLoadedFor !== path || !extracted.value) {
+    gameFonts.value = [];
+    fontsLoadedFor = null;
+  }
+  if (!path || !extracted.value) {
+    fontsLoading.value = false;
+    return false;
+  }
+  fontsLoading.value = true;
   try {
-    const list = await invoke('get_project_fonts', { projectPath: projectPath.value });
-    projectFonts.value = list.map(f => {
-      const dm = defaultModeFor(f);
-      return { ...f, mode: dm, defaultMode: dm, targetPath: '', targetName: '' };
-    });
-  } catch (e) { projectFonts.value = []; }
+    const list = await invoke('get_project_fonts', { projectPath: path });
+    if (id !== fontLoadId || path !== projectPath.value || !extracted.value) return false;
+    gameFonts.value = list;
+    fontsLoadedFor = path;
+    return true;
+  } catch (e) {
+    if (id === fontLoadId) {
+      fontsLoadedFor = null;
+      if (reportError) showMsg('error', e.toString());
+    }
+    return false;
+  } finally {
+    if (id === fontLoadId) fontsLoading.value = false;
+  }
 }
 
 async function openFontFile(font) {
@@ -517,10 +558,12 @@ async function openFontFile(font) {
 }
 
 async function doExtract() {
+  const wasExtracted = extracted.value;
   await prepareProject();
   // после извлечения БД пополнилась — перечитываем мету и статистику
   loadGameMeta();
   loadAssetStats();
+  if (wasExtracted && !fontsLoading.value) loadProjectFonts();
 }
 
 function toggleHide(filePath) {
@@ -528,12 +571,11 @@ function toggleHide(filePath) {
   else hiddenFiles.value.push(filePath);
 }
 
-watch(extracted, (v) => { if (v) { loadAssetStats(); loadGameMeta(); loadProjectFonts(); } });
-watch(projectPath, () => { loadGameMeta(); loadAssetStats(); loadProjectFonts(); });
-watch(targetLang, () => { loadProjectFonts(); });
-watch(targetScriptSetting, () => { loadProjectFonts(); });
-watch(showFontPanel, (v) => { if (v && projectFonts.value.length === 0) loadProjectFonts(); });
-onMounted(() => { loadAssetStats(); loadGameMeta(); loadProjectFonts(); loadTmCount(); });
+watch(extracted, (v) => { if (v) { loadAssetStats(); loadGameMeta(); } });
+watch(projectPath, () => { loadGameMeta(); loadAssetStats(); });
+watch([projectPath, extracted], () => loadProjectFonts(), { immediate: true });
+watch(showFontPanel, (v) => { if (v && !fontsLoadedFor && !fontsLoading.value) loadProjectFonts(); });
+onMounted(() => { loadAssetStats(); loadGameMeta(); loadTmCount(); });
 </script>
 
 <style scoped>
