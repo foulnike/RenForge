@@ -2,25 +2,27 @@ use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-// Keep these rules in sync with the editor's src/interpolation.js.
+// Match the same text expressions as the editor's src/interpolation.js.
 static CALL_START: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\[[ \t]*[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*[ \t]*\(").unwrap()
+    Regex::new(r"^[\p{XID_Start}_]\p{XID_Continue}*(?:[ \t]*\.[ \t]*[\p{XID_Start}_]\p{XID_Continue}*)*[ \t]*\(").unwrap()
 });
-static STRING_ARGUMENT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r#"^([ \t]*(?:[A-Za-z_][A-Za-z_0-9]*[ \t]*=[ \t]*)?[uU]?)(?:"(?:\\[\\"'abfnrtv]|[^"\\\r\n\x00])*"|'(?:\\[\\"'abfnrtv]|[^'\\\r\n\x00])*')([ \t]*)$"#,
-    )
-    .unwrap()
+static KEYWORD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^([\p{XID_Start}_]\p{XID_Continue}*)[ \t]*=").unwrap());
+static ESCAPE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"^(?:[\\\"'abfnrtv]|\r\n?|\n|[0-7]{1,3}|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|N\{[A-Za-z0-9 _-]+\})"#).unwrap()
 });
-static CALL_END: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[ \t]*(?:[!:][^\r\n]*)?\]$").unwrap());
+const MAX_DEPTH: usize = 32;
 
 pub(crate) struct Interpolation<'a> {
     raw: &'a str,
     signature: Option<String>,
 }
 
-fn quoted_end(bytes: &[u8], start: usize) -> usize {
+fn trim_space(text: &str) -> &str {
+    text.trim_matches([' ', '\t', '\r', '\n', '\x0c'])
+}
+
+fn quoted_end(bytes: &[u8], start: usize) -> Option<(usize, usize)> {
     let quote = bytes[start];
     let triple = [quote; 3];
     let ending = if bytes[start..].starts_with(&triple) {
@@ -31,22 +33,99 @@ fn quoted_end(bytes: &[u8], start: usize) -> usize {
     let mut pos = start + ending.len();
     while pos < bytes.len() {
         if bytes[pos..].starts_with(ending) {
-            return pos + ending.len();
+            return Some((pos + ending.len(), ending.len()));
         }
         pos += if bytes[pos] == b'\\' { 2 } else { 1 };
     }
-    bytes.len()
+    None
 }
 
-fn interpolation_end(bytes: &[u8], start: usize) -> usize {
+// Keep prefixes, concatenation boundaries and named Unicode escapes in the key.
+// A Unicode name must already occur in the source because Python resolves it.
+fn literal_signature(text: &str, implicit_continuation: bool) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut pos = 0;
+    let bytes = text.as_bytes();
+    while pos < bytes.len() {
+        let prefix = match bytes[pos] {
+            b'u' | b'U' | b'r' | b'R' => {
+                pos += 1;
+                Some(bytes[pos - 1].to_ascii_lowercase())
+            }
+            _ => None,
+        };
+        if !matches!(bytes.get(pos), Some(b'"' | b'\'')) {
+            return None;
+        }
+        let (end, width) = quoted_end(bytes, pos)?;
+        let boundary = end - width;
+        let mut part = String::new();
+        if let Some(prefix) = prefix {
+            part.push(prefix as char);
+        }
+        part.push('\'');
+        let mut i = pos + width;
+        while i < boundary {
+            let byte = bytes[i];
+            if byte == 0 || (width == 1 && matches!(byte, b'\r' | b'\n')) {
+                return None;
+            }
+            if byte == b'\\' {
+                if prefix == Some(b'r') {
+                    i += 1;
+                    if bytes[i] == 0 {
+                        return None;
+                    }
+                    if bytes[i..].starts_with(b"\r\n") {
+                        i += 1;
+                    }
+                } else {
+                    let escape = ESCAPE.find(&text[i + 1..boundary])?.as_str();
+                    match escape.as_bytes()[0] {
+                        b'0'..=b'7' if u16::from_str_radix(escape, 8).ok()? > 0xff => {
+                            return None;
+                        }
+                        b'u' | b'U' => {
+                            let code = u32::from_str_radix(&escape[1..], 16).ok()?;
+                            char::from_u32(code)?;
+                        }
+                        b'N' => {
+                            part.push('\\');
+                            part.push_str(escape);
+                        }
+                        _ => {}
+                    }
+                    i += escape.len();
+                }
+            }
+            i += 1;
+        }
+        part.push('\'');
+        parts.push(part);
+        pos = end;
+        while let Some(b' ' | b'\t' | b'\r' | b'\n' | 0x0c) = bytes.get(pos) {
+            if !implicit_continuation && matches!(bytes[pos], b'\r' | b'\n') {
+                return None;
+            }
+            pos += 1;
+        }
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join(" "))
+    }
+}
+
+fn interpolation_bounds(bytes: &[u8], start: usize) -> Option<(usize, usize)> {
     let mut brackets = 0;
     let mut parens = 0;
     let mut pos = start + 1;
     while pos < bytes.len() {
         match bytes[pos] {
-            b'"' | b'\'' => pos = quoted_end(bytes, pos) - 1,
+            b'"' | b'\'' => pos = quoted_end(bytes, pos)?.0 - 1,
             b'[' => brackets += 1,
-            b']' if brackets == 0 => return pos + 1,
+            b']' if brackets == 0 => return Some((pos, pos + 1)),
             b']' => brackets -= 1,
             b'(' => parens += 1,
             b')' => parens -= 1,
@@ -55,49 +134,78 @@ fn interpolation_end(bytes: &[u8], start: usize) -> usize {
                     && parens == 0
                     && (bytes[pos] == b':' || bytes.get(pos + 1) != Some(&b'=')) =>
             {
-                return bytes[pos + 1..]
-                    .iter()
-                    .position(|&byte| byte == b']')
-                    .map_or(bytes.len(), |offset| pos + offset + 2);
+                let close = bytes[pos + 1..].iter().position(|&byte| byte == b']')?;
+                return Some((pos, pos + close + 2));
             }
             _ => {}
         }
         pos += 1;
     }
-    bytes.len()
+    None
 }
 
-fn call_signature(raw: &str) -> Option<String> {
-    let mut arg_start = CALL_START.find(raw)?.end();
-    if !raw.ends_with(']') {
+fn expression_signature(raw: &str, depth: usize) -> Option<String> {
+    let expression = trim_space(raw);
+    if let Some(literal) = literal_signature(expression, depth > 0) {
+        return Some(literal);
+    }
+    if depth >= MAX_DEPTH || !expression.ends_with(')') {
         return None;
     }
-    let mut copied = 0;
-    let mut signature = String::new();
+    if let Some(group) = expression.strip_prefix('(') {
+        let inner = expression_signature(&group[..group.len() - 1], depth + 1)?;
+        return Some(format!("({inner})"));
+    }
+    let head = CALL_START.find(expression)?;
+    let mut arg_start = head.end();
+    let mut edited = false;
+    let mut signature = head.as_str().replace([' ', '\t'], "");
     let mut nesting = Vec::new();
     let mut pos = arg_start;
-    let bytes = raw.as_bytes();
-    while pos < bytes.len() - 1 {
+    let bytes = expression.as_bytes();
+    while pos < bytes.len() {
         match bytes[pos] {
-            b'"' | b'\'' => pos = quoted_end(bytes, pos) - 1,
+            b'"' | b'\'' => {
+                let prefix = &bytes[pos.saturating_sub(2)..pos];
+                let prefix = if matches!(prefix.last(), Some(b'r' | b'R')) {
+                    &prefix[..prefix.len() - 1]
+                } else {
+                    prefix
+                };
+                // Format/template strings can contain expressions and their own quotes.
+                if matches!(prefix.last(), Some(b'f' | b'F' | b't' | b'T')) {
+                    return None;
+                }
+                pos = quoted_end(bytes, pos)?.0 - 1;
+            }
+            b'#' => return None,
             b'(' => nesting.push(b')'),
             b'[' => nesting.push(b']'),
             b'{' => nesting.push(b'}'),
             b',' | b')' if nesting.is_empty() => {
-                if let Some(arg) = STRING_ARGUMENT.captures(&raw[arg_start..pos]) {
-                    signature.push_str(&raw[copied..arg_start]);
-                    signature.push_str(&arg[1]);
-                    signature.push_str("''");
-                    signature.push_str(&arg[2]);
-                    copied = pos;
+                let arg = &expression[arg_start..pos];
+                let trimmed = trim_space(arg);
+                if trimmed.is_empty() && bytes[pos] == b',' {
+                    return None;
                 }
+                let keyword = KEYWORD.captures(trimmed);
+                let value = keyword
+                    .as_ref()
+                    .map_or(trimmed, |matched| &trimmed[matched.get(0).unwrap().end()..]);
+                if let Some(replacement) = expression_signature(value, depth + 1) {
+                    if let Some(keyword) = keyword {
+                        signature.push_str(&keyword[1]);
+                        signature.push('=');
+                    }
+                    signature.push_str(&replacement);
+                    edited = true;
+                } else {
+                    signature.push_str(arg);
+                }
+                signature.push(bytes[pos] as char);
                 arg_start = pos + 1;
                 if bytes[pos] == b')' {
-                    if copied == 0 || !CALL_END.is_match(&raw[pos + 1..]) {
-                        return None;
-                    }
-                    signature.push_str(&raw[copied..]);
-                    return Some(signature);
+                    return (edited && arg_start == expression.len()).then_some(signature);
                 }
             }
             close @ (b')' | b']' | b'}') => {
@@ -122,18 +230,22 @@ pub(crate) fn extract(text: &str) -> Vec<Interpolation<'_>> {
             pos = start + 2;
             continue;
         }
-        pos = interpolation_end(bytes, start);
-        let raw = &text[start..pos];
+        let bounds = interpolation_bounds(bytes, start);
+        pos = bounds.map_or(bytes.len(), |(_, end)| end);
+        let signature = bounds.and_then(|(expression_end, end)| {
+            let expression = expression_signature(&text[start + 1..expression_end], 0)?;
+            Some(format!("[{expression}{}", &text[expression_end..end]))
+        });
         tokens.push(Interpolation {
-            raw,
-            signature: call_signature(raw),
+            raw: &text[start..pos],
+            signature,
         });
     }
     tokens
 }
 
-pub(crate) fn is_call_with_string_argument(text: &str) -> bool {
-    call_signature(text).is_some()
+pub(crate) fn has_translatable_literal(text: &str) -> bool {
+    extract(text).iter().any(|token| token.signature.is_some())
 }
 
 pub(crate) fn has_unmatched(expected: &[Interpolation<'_>], actual: &[Interpolation<'_>]) -> bool {
@@ -167,6 +279,33 @@ pub(crate) fn has_unmatched(expected: &[Interpolation<'_>], actual: &[Interpolat
 mod tests {
     use super::*;
 
+    #[derive(serde::Deserialize)]
+    struct TranslationCase {
+        name: String,
+        original: String,
+        translation: String,
+        accepted: bool,
+    }
+
+    #[test]
+    fn matches_the_editors_interpolation_cases() {
+        let cases: Vec<TranslationCase> =
+            serde_json::from_str(include_str!("../../tests/interpolation-cases.json")).unwrap();
+        for case in cases {
+            let original = extract(&case.original);
+            let translation = extract(&case.translation);
+            assert_eq!(
+                !has_unmatched(&translation, &original),
+                case.accepted,
+                "{}",
+                case.name
+            );
+            if case.accepted {
+                assert!(!has_unmatched(&original, &translation), "{}", case.name);
+            }
+        }
+    }
+
     #[test]
     fn scans_renpy_interpolations_and_skips_literal_brackets() {
         let tokens = extract("[[literal] {b}Привет, [name]!{/b} [items[0]!q] [number:'>8]");
@@ -177,8 +316,9 @@ mod tests {
 
     #[test]
     fn translates_literal_arguments_without_changing_the_call() {
-        assert!(is_call_with_string_argument("[caption('Start')]"));
-        assert!(!is_call_with_string_argument("[items['key']]"));
+        assert!(has_translatable_literal("[caption('Start')]"));
+        assert!(has_translatable_literal("['Start']"));
+        assert!(!has_translatable_literal("[items['key']]"));
         let original = extract("[format_choice_caption(color_like, '🤍', 'Share your portion')]");
         let translated =
             extract("[format_choice_caption(color_like, '🤍', 'Поделиться порцией ')]");

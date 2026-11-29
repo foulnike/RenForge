@@ -1,0 +1,188 @@
+[
+  {
+    "name": "report with triple single quotes",
+    "original": "[format_choice_caption(color_neutral, '🆕', '''New game''')]",
+    "translation": "[format_choice_caption(color_neutral, '🆕', '''Новая игра ''')]",
+    "accepted": true
+  },
+  {
+    "name": "triple double quotes, punctuation and newline",
+    "original": "[ui.caption('Start')]",
+    "translation": "[ui.caption(\"\"\"Начать: \"да\" [сейчас]!\nИгра\"\"\")]",
+    "accepted": true
+  },
+  {
+    "name": "raw multiline string",
+    "original": "[caption(r'Start \\ menu')]",
+    "translation": "[caption(R'''Начать \\ пункт\nменю''')]",
+    "accepted": true
+  },
+  {
+    "name": "nested calls and named Unicode escapes",
+    "original": "[ui.caption(menu.label(caption = (u'Go \\N{BLACK STAR}')), items['start'])!q]",
+    "translation": "[ui . caption(menu.label(caption=(U\"\\N{BLACK STAR} Начать\")), items['start'])!q]",
+    "accepted": true
+  },
+  {
+    "name": "implicit concatenation inside a call",
+    "original": "[caption('New ' 'game')]",
+    "translation": "[caption('Новая '\n        \"игра\")]",
+    "accepted": true
+  },
+  {
+    "name": "parenthesized literal interpolation",
+    "original": "[('Start')!q]",
+    "translation": "[('Начать')!q]",
+    "accepted": true
+  },
+  {
+    "name": "standalone literal and hex escapes",
+    "original": "['New game']",
+    "translation": "['\\u041D\\u043E\\u0432\\u0430\\u044F \\U0001F3AE\\x21\\041']",
+    "accepted": true
+  },
+  {
+    "name": "Unicode callable and keyword",
+    "original": "[画面.見出し(本文='Start')]",
+    "translation": "[画面.見出し(本文='Начать')]",
+    "accepted": true
+  },
+  {
+    "name": "escaped delimiter",
+    "original": "[caption('Don\\'t move')]",
+    "translation": "[caption(\"Ответь \\\"да\\\"\")]",
+    "accepted": true
+  },
+  {
+    "name": "literal brackets outside a real substitution",
+    "original": "[[literal] [caption('New')]",
+    "translation": "[[текст] [caption('Новая')]",
+    "accepted": true
+  },
+  {
+    "name": "changed nested function",
+    "original": "[caption(label('Start'))]",
+    "translation": "[caption(other('Начать'))]",
+    "accepted": false
+  },
+  {
+    "name": "changed lookup key",
+    "original": "[caption(items['start'], 'Start')]",
+    "translation": "[caption(items['начало'], 'Начать')]",
+    "accepted": false
+  },
+  {
+    "name": "changed ordinary variable",
+    "original": "[caption(name, 'Start')]",
+    "translation": "[caption(other, 'Начать')]",
+    "accepted": false
+  },
+  {
+    "name": "changed keyword argument",
+    "original": "[caption(text='Start')]",
+    "translation": "[caption(other='Начать')]",
+    "accepted": false
+  },
+  {
+    "name": "different conversion",
+    "original": "[caption('Start')!q]",
+    "translation": "[caption('Начать')!s]",
+    "accepted": false
+  },
+  {
+    "name": "format change",
+    "original": "[caption('Start'):>20]",
+    "translation": "[caption('Начать'):<20]",
+    "accepted": false
+  },
+  {
+    "name": "comma inside a string escaped into an additional argument",
+    "original": "[caption('Start')]",
+    "translation": "[caption('Начать', 'лишний аргумент')]",
+    "accepted": false
+  },
+  {
+    "name": "missing closing delimiter",
+    "original": "[caption('Start')]",
+    "translation": "[caption('''Начать'')]",
+    "accepted": false
+  },
+  {
+    "name": "physical newline in a short string",
+    "original": "[caption('Start')]",
+    "translation": "[caption('Новая\nигра')]",
+    "accepted": false
+  },
+  {
+    "name": "new logical line in top-level string concatenation",
+    "original": "['New ' 'game']",
+    "translation": "['Новая '\n'игра']",
+    "accepted": false
+  },
+  {
+    "name": "invalid raw string ending",
+    "original": "[caption(r'Start')]",
+    "translation": "[caption(r'Начать\\')]",
+    "accepted": false
+  },
+  {
+    "name": "invalid hex escape in a triple-quoted literal",
+    "original": "[caption('Start')]",
+    "translation": "[caption('''Начать\\xZZ''')]",
+    "accepted": false
+  },
+  {
+    "name": "out of range Unicode escape",
+    "original": "[caption('Start')]",
+    "translation": "[caption('Начать\\U00110000')]",
+    "accepted": false
+  },
+  {
+    "name": "invalid surrogate escape",
+    "original": "[caption('Start')]",
+    "translation": "[caption('Начать\\uD800')]",
+    "accepted": false
+  },
+  {
+    "name": "named escape changed",
+    "original": "[caption('Start \\N{BLACK STAR}')]",
+    "translation": "[caption('Начать \\N{NO SUCH NAME}')]",
+    "accepted": false
+  },
+  {
+    "name": "injected new Python operator",
+    "original": "[caption('Start')]",
+    "translation": "[caption('Начать' + other())]",
+    "accepted": false
+  },
+  {
+    "name": "formatted expression changed",
+    "original": "[caption(f'Start {player}')]",
+    "translation": "[caption(f'Начать {other}')] ",
+    "accepted": false
+  },
+  {
+    "name": "bytes become a text literal",
+    "original": "[caption(b'Start')]",
+    "translation": "[caption('Начать')]",
+    "accepted": false
+  },
+  {
+    "name": "non-string structural delimiter removed",
+    "original": "[caption(label('Start'), [mode])]",
+    "translation": "[caption(label('Начать'), mode)]",
+    "accepted": false
+  },
+  {
+    "name": "malformed extra separator",
+    "original": "[caption('Start',)]",
+    "translation": "[caption('Начать',,)]",
+    "accepted": false
+  },
+  {
+    "name": "extra call denied",
+    "original": "[caption('New')]",
+    "translation": "[caption('Новая')] [caption('игра')]",
+    "accepted": false
+  }
+]

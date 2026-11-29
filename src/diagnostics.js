@@ -55,8 +55,8 @@ export function getExtraInterps(block) {
 
 // --- Фикс 1: срезать «прилипший» ведущий префикс-эхо вида [ENGINE]: / [name] ---
 // Простая метка считается эхом, если такой интерполяции нет в оригинале.
-// Вызовы, индексы и спецификаторы интерполяции этот автофикс оставляет редактору.
-const LEADING_PREFIX_RE = /^\s*(\[[^\[\](){}:!\r\n]+\])\s*:?\s*/;
+// Вызовы, индексы, строковые литералы и спецификаторы этот автофикс оставляет редактору.
+const LEADING_PREFIX_RE = /^\s*(\[[^\[\](){}:!"'\r\n]+\])\s*:?\s*/;
 export function stripLeadingPrefix(translation, original) {
   const tr = translation || '';
   let match = LEADING_PREFIX_RE.exec(tr);
@@ -73,7 +73,7 @@ export function stripLeadingPrefix(translation, original) {
 // --- Фикс 2: восстановить потерянные ВЕДУЩИЕ токены оригинала ({#weekday}, {b}, [var]) ---
 // Берём непрерывный ведущий ран токенов оригинала и, если ВСЕ они отсутствуют в переводе,
 // подставляем их в начало (сохраняя исходный отступ-разделитель из оригинала).
-const LEADING_TOKENS_RE = /^(?:\s*(?:\{[^{}\r\n]*\}|\[[^\[\](){}\r\n]+\]))+\s*/;
+const LEADING_TOKENS_RE = /^(?:\s*(?:\{[^{}\r\n]*\}|\[[^\[\](){}"'\r\n]+\]))+\s*/;
 export function restoreLeadingToken(translation, original) {
   const tr = translation || '';
   const lead = (original || '').match(LEADING_TOKENS_RE)?.[0];

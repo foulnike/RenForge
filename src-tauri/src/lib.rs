@@ -216,10 +216,10 @@ pub fn ingest_extracted_json(project_path: &str, out_json: &Path) -> Result<Stri
                 continue;
             }
             // Чистые переменные: [config.name!t], [message], [tooltip] и т.д.
-            // Вызов вроде [caption('Start')] содержит текст даже без пробелов.
+            // Интерполяции вроде [caption('Start')] содержат текст даже без пробелов.
             if what_trimmed.starts_with('[') && what_trimmed.ends_with(']') 
                && !what_trimmed.contains(' ') && !what_trimmed.contains('"')
-               && !interpolation::is_call_with_string_argument(what_trimmed) {
+               && !interpolation::has_translatable_literal(what_trimmed) {
                 skipped_garbage += 1;
                 continue;
             }
