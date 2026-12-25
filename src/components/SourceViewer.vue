@@ -4,6 +4,10 @@
       <div class="modal-header">
         <h2><Icon name="file" :size="16" /> {{ getFileName(currentFilePath) }}</h2>
         <div class="source-head-right">
+          <button v-if="tab === 'original' && !loading && !error" class="btn btn-secondary pick-toggle"
+                  :aria-pressed="picking" @click="picking = !picking">
+            <Icon name="plus" :size="14" /> {{ t('source_pick') }}
+          </button>
           <div class="segmented-control source-tabs">
             <button :class="['seg-btn', { active: tab === 'original' }]" @click="setTab('original')">{{ t('source_tab_original') }}</button>
             <button :class="['seg-btn', { active: tab === 'renforge' }]" @click="setTab('renforge')">{{ t('source_tab_renforge') }}</button>
@@ -26,16 +30,20 @@
                 class="src-line"
                 :class="{
                   'src-hl': tab === 'original' && showExtracted && extractedLines.has(i + 1),
-                  'src-cand': showCandidates && tab === 'original' && !extractedLines.has(i + 1) && candidateMap.has(i + 1)
+                  'src-cand': !picking && showCandidates && tab === 'original' && !extractedLines.has(i + 1) && candidateMap.has(i + 1)
                 }"
               >
                 <span class="src-gutter">{{ i + 1 }}</span>
-                <span v-if="r.levels" class="src-indents">
+                <span v-if="r.levels && !(picking && tab === 'original')" class="src-indents">
                   <span v-for="g in r.levels" :key="g" class="indent-guide"></span>
                 </span>
-                <code class="src-text"><span v-for="(tk, ti) in r.tokens" :key="ti" :class="'tok-' + tk.t">{{ tk.v }}</span><span v-if="!r.tokens.length"> </span></code>
+                <code v-if="picking && tab === 'original'" class="src-text"><template v-for="(part, j) in literalRows[i]" :key="j"><button
+                  v-if="part.value" class="src-literal" :disabled="existing.has(part.value)"
+                  :aria-pressed="selected.has(part.value)" @click="toggleLiteral(part)"
+                >{{ part.raw }}</button><span v-else>{{ part.raw }}</span></template></code>
+                <code v-else class="src-text"><span v-for="(tk, ti) in r.tokens" :key="ti" :class="'tok-' + tk.t">{{ tk.v }}</span><span v-if="!r.tokens.length"> </span></code>
                 <button
-                  v-if="showCandidates && tab === 'original' && !extractedLines.has(i + 1) && candidateMap.has(i + 1)"
+                  v-if="!picking && showCandidates && tab === 'original' && !extractedLines.has(i + 1) && candidateMap.has(i + 1)"
                   class="src-cand-add" @click.stop="addCandidate(i + 1)" :title="t('cand_add_hint')"
                 ><Icon name="plus" :size="13" /></button>
               </div>
@@ -52,7 +60,17 @@
 
       <div class="source-foot">
         <template v-if="tab === 'original'">
-          <div class="src-foot-rows">
+          <div v-if="picking" class="src-foot-row pick-actions">
+            <span class="src-legend">{{ t('source_pick_hint') }}</span>
+            <select class="settings-select" v-model="pickType" :aria-label="t('manual_string_type')">
+              <option value="ui">{{ t('mtype_ui') }}</option>
+              <option value="dialogue">{{ t('mtype_dialogue') }}</option>
+            </select>
+            <button class="btn btn-primary" :disabled="!selected.size" @click="addSelected">
+              {{ t('manual_add_btn') }} · {{ selected.size }}
+            </button>
+          </div>
+          <div v-else class="src-foot-rows">
             <div class="src-foot-row">
               <label class="src-legend src-legend-toggle" :title="t('source_legend')">
                 <input type="checkbox" v-model="showExtracted" />
@@ -92,7 +110,8 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { showSourceModal, currentFilePath, parsedBlocks, projectPath, targetLang, getFileName, showMsg } from '../store.js';
-import { addManualString } from '../actions.js';
+import { addSourceStrings } from '../actions.js';
+import { sourceLiterals } from '../sourceLiterals.js';
 import { t } from '../locales.js';
 import Icon from './Icon.vue';
 
@@ -209,6 +228,23 @@ const extractedLines = computed(() => {
   return set;
 });
 const extractedSorted = computed(() => [...extractedLines.value].sort((a, b) => a - b));
+const picking = ref(false);
+const pickType = ref('ui');
+const selected = ref(new Map());
+const existing = computed(() => new Set(parsedBlocks.value.map(b => b.original)));
+const literalRows = computed(() => sourceLiterals(lines.value));
+
+function toggleLiteral({ value, start }) {
+  if (selected.value.has(value)) selected.value.delete(value);
+  else selected.value.set(value, start);
+}
+
+function addSelected() {
+  const items = [...selected.value].map(([text, ln]) => ({ text, ln, kind: pickType.value }));
+  const count = addSourceStrings(items);
+  selected.value.clear();
+  showMsg('success', t('cand_added_n').replace('{n}', count));
+}
 const showExtracted = ref(true);
 
 // --- Кандидаты «возможно пропущено» (эвристика, Feature 3) ---
@@ -253,7 +289,7 @@ const candidateMap = computed(() => {
     const ln = i + 1;
     if (extractedLines.value.has(ln)) continue;
     const c = detectCandidate(ls[i]);
-    if (c) map.set(ln, c);
+    if (c && !existing.value.has(c.text)) map.set(ln, c);
   }
   return map;
 });
@@ -267,25 +303,15 @@ function stepCand(dir) {
   jumpToLine(arr[candNavIdx.value]);
 }
 
-async function addCandidate(ln) {
+function addCandidate(ln) {
   const c = candidateMap.value.get(ln);
-  if (!c) return;
-  await addManualString(c.text, '', c.kind, true, ln);
-  showMsg('success', t('cand_added'));
+  if (c && addSourceStrings([{ ...c, ln }])) showMsg('success', t('cand_added'));
 }
 
-// Массово добавить всех кандидатов файла (восстановление пропущенного экстрактором файла).
-// Снимок строк делаем заранее: addManualString вплетает блоки в parsedBlocks, и candidateMap
-// по ходу пересчитывается — итерируем по копии, чтобы не потерять записи.
-async function addAllCandidates() {
-  const items = candidateSorted.value
-    .map((ln) => ({ ln, c: candidateMap.value.get(ln) }))
-    .filter((x) => x.c);
-  if (!items.length) return;
-  for (const { ln, c } of items) {
-    await addManualString(c.text, '', c.kind, true, ln);
-  }
-  showMsg('success', t('cand_added_n').replace('{n}', items.length));
+function addAllCandidates() {
+  const items = candidateSorted.value.map(ln => ({ ...candidateMap.value.get(ln), ln }));
+  const count = addSourceStrings(items);
+  showMsg('success', t('cand_added_n').replace('{n}', count));
 }
 
 // --- Минимап ---
@@ -447,8 +473,22 @@ load('original');
 
 <style scoped>
 .source-modal { width: 980px; max-width: 95vw; height: 82vh; display: flex; flex-direction: column; padding: 0; }
-.source-head-right { display: inline-flex; align-items: center; gap: 12px; }
+.source-modal h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.source-head-right { flex-shrink: 0; display: inline-flex; align-items: center; gap: 12px; }
 .source-tabs { margin: 0; }
+.pick-toggle { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.pick-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.pick-actions { flex: 1; }
+.pick-actions .src-legend { flex: 1; }
+.pick-actions .settings-select { width: auto; }
+.pick-actions .btn { white-space: nowrap; }
+.src-literal {
+  font: inherit; color: var(--syn-str); padding: 0; border: 0; border-radius: 3px;
+  white-space: pre; cursor: pointer; background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.src-literal:hover, .src-literal:focus-visible { outline: 1px solid var(--accent); }
+.src-literal[aria-pressed="true"] { color: var(--text-main); background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.src-literal:disabled { color: var(--text-muted); background: none; cursor: default; outline: none; }
 
 .source-main { flex: 1; min-height: 0; display: flex; background: var(--bg-base); }
 .source-scroll { flex: 1; min-width: 0; overflow: auto; padding: 8px 0; }

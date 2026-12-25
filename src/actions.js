@@ -404,6 +404,40 @@ function hashStr(s) {
   return h.toString(16);
 }
 
+function manualBlock(id, blockType, filePath, ln, orig, translation) {
+  return {
+    id,
+    block_type: blockType,
+    file_path: filePath,
+    line_number: ln,
+    who: blockType === 'ui' ? '[ИНТЕРФЕЙС]' : '',
+    original: orig,
+    translation: translation || '',
+    status: translation?.trim() ? 'translated' : 'untranslated',
+    prefix: null,
+    prev_original: null,
+  };
+}
+
+// Source picks are scoped to this file. A text-only ID would let a save move
+// another file's translation here. Merge in one pass through the editor state.
+export function addSourceStrings(items) {
+  const path = currentFilePath.value;
+  if (!path || path === MANUAL_FILE) return 0;
+  const seen = new Set(parsedBlocks.value.map(b => b.original));
+  const added = [];
+  for (const { text, kind, ln } of items) {
+    if (!text.trim() || seen.has(text)) continue;
+    seen.add(text);
+    added.push(manualBlock('manual_source_' + crypto.randomUUID(), kind, path, ln, text, ''));
+  }
+  if (added.length) {
+    parsedBlocks.value = [...parsedBlocks.value, ...added].sort((a, b) => a.line_number - b.line_number);
+    editorDirty.value = true;
+  }
+  return added.length;
+}
+
 // Ручное добавление строки (закрывает пропуски экстракции). Доставка text-keyed:
 // нужны только оригинал + перевод + канал (dialogue/menu -> say_map, ui -> ui_map).
 // file_path и line_number для доставки КОСМЕТИЧЕСКИ (рантайм матчит по тексту) — служат
@@ -414,24 +448,11 @@ export async function addManualString(original, translation, type, toCurrentFile
   const orig = original || '';
   if (!orig.trim()) return null;
   const blockType = type === 'dialogue' ? 'dialogue' : 'ui';
-  const id = 'manual_' + hashStr(blockType + '\u0000' + orig);
-  const tr = (translation || '').trim();
   const useCurrent = !!toCurrentFile && currentFilePath.value && currentFilePath.value !== MANUAL_FILE;
   const filePath = useCurrent ? currentFilePath.value : MANUAL_FILE;
   const ln = useCurrent ? (parseInt(lineNumber, 10) || 0) : 0;
-
-  const block = {
-    id,
-    block_type: blockType,
-    file_path: filePath,
-    line_number: ln,
-    who: blockType === 'ui' ? '[ИНТЕРФЕЙС]' : '',
-    original: orig,
-    translation: translation || '',
-    status: tr ? 'translated' : 'untranslated',
-    prefix: null,
-    prev_original: null,
-  };
+  const id = 'manual_' + hashStr(blockType + '\u0000' + orig);
+  const block = manualBlock(id, blockType, filePath, ln, orig, translation);
 
   if (filePath === currentFilePath.value) {
     // Цель — текущий открытый файл (реальный или сам MANUAL_FILE): вставляем в список

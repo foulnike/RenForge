@@ -8,7 +8,7 @@ const MAX_DEPTH = 32;
 
 function trimSpace(text) { return text.replace(SPACE, ''); }
 
-function quotedEnd(text, start) {
+export function quotedEnd(text, start) {
   const quote = text[start];
   const ending = text.startsWith(quote.repeat(3), start) ? quote.repeat(3) : quote;
   let pos = start + ending.length;

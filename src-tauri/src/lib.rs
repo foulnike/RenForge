@@ -642,6 +642,25 @@ const RENFORGE_RUNTIME: &str = r#"    # --- Канал 1: диалоги и ме
         pass
 "#;
 
+// A screen may display a quest or item as "[item.name]". Match the rendered
+// value only for explicitly selected UI literals, without changing game data.
+const SOURCE_SUBSTITUTIONS: &str = r#"    try:
+        import renpy.substitutions as _rf_substitutions
+        _rf_previous_substitute = _rf_substitutions.substitute
+        def _rf_source_substitute(*args, **kwargs):
+            result = _rf_previous_substitute(*args, **kwargs)
+            template = args[0] if args else kwargs.get("s")
+            translate = args[3] if len(args) > 3 else kwargs.get("translate", True)
+            if (translate and isinstance(template, _rf_strtypes) and "[" in template
+                    and isinstance(result, tuple) and len(result) == 2 and result[1]
+                    and isinstance(result[0], _rf_strtypes) and result[0] in _rf_source_keys):
+                return _renforge_ui_map[result[0]], result[1]
+            return result
+        _rf_substitutions.substitute = _rf_source_substitute
+    except (ImportError, AttributeError):
+        pass
+"#;
+
 /// API для пользовательских хуков, доступный в фазе `python early` (словари уже определены).
 const RENFORGE_HOOK_API_EARLY: &str = r#"    # --- RenForge: API для пользовательских хуков ---
     def renforge_tr(s):
@@ -995,7 +1014,7 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
     // Оба канала — рантайм, без translate-блоков и без ID. Это исключает
     // коллизии со встроенными переводами игры и краши "translation already exists".
     let mut stmt = conn.prepare(
-        "SELECT block_type, original, translation, channel, alt_texts, status
+        "SELECT block_type, original, translation, channel, alt_texts, status, id GLOB 'manual_source_*'
          FROM translations
          WHERE status IN ('translated', 'outdated') AND translation IS NOT NULL AND translation != ''"
     ).map_err(|e| e.to_string())?;
@@ -1008,10 +1027,11 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
             row.get::<_, Option<String>>(3)?,
             row.get::<_, Option<String>>(4)?,
             row.get::<_, String>(5)?,
+            row.get::<_, bool>(6)?,
         ))
     }).map_err(|e| e.to_string())?;
 
-    let records: Vec<(String, String, String, Option<String>, Option<String>, String)> = rows.filter_map(Result::ok).collect();
+    let records: Vec<_> = rows.filter_map(Result::ok).collect();
     if records.is_empty() {
         return Err("В базе нет сохраненных переводов!".to_string());
     }
@@ -1023,7 +1043,8 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
     let mut review_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut skipped_bad = 0usize;
 
-    for (block_type, original, translation, channel, alt_texts, status) in &records {
+    let mut source_keys = Vec::new();
+    for (block_type, original, translation, channel, alt_texts, status, from_source) in &records {
         if original.is_empty() { continue; }
         // Идентичная пара (перевод == оригиналу) — подмена текста самим собой, no-op.
         // Это и подтверждённые вручную строки («…»→«…», имена, числа): в учёте они
@@ -1059,6 +1080,7 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
         }
         if to_ui && !strings_map.contains_key(original) {
             strings_map.insert(original.clone(), translation.clone());
+            if *from_source { source_keys.push(original); }
             if is_review { review_keys.insert(original.clone()); }
         }
 
@@ -1133,6 +1155,14 @@ fn build_runtime_rpy(project_path: &str, target_lang: &str, diagnostic: bool) ->
     // или которым нужен построенный транслятор (инъекция в translator.strings) + input-хук.
     out.push_str("init 1000 python:\n");
     out.push_str(&RENFORGE_RUNTIME.replace("{LANG}", target_lang));
+    if !source_keys.is_empty() {
+        out.push_str("    _rf_source_keys = set([\n");
+        for key in source_keys {
+            out.push_str(&format!("        u\"{}\",\n", escape_py_double(key)));
+        }
+        out.push_str("    ])\n");
+        out.push_str(SOURCE_SUBSTITUTIONS);
+    }
 
     // Пользовательские хуки доставки, фаза init (после наших каналов — API/словари готовы).
     if has_hooks {
@@ -2288,6 +2318,33 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn source_picks_survive_save_and_enable_substitution_only_for_ui() {
+        let root = std::env::temp_dir().join(format!("renforge-source-{}-{}",
+            std::process::id(), std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir(&root).unwrap();
+        let project = root.to_str().unwrap();
+        let file = "scripts/items.rpy";
+        let mut entry: models::DbEntry = serde_json::from_value(serde_json::json!({
+            "id": "manual_source_1", "block_type": "dialogue", "file_path": file,
+            "line_number": 3, "original": "Quest name", "translation": "Название задания",
+            "status": "translated"
+        })).unwrap();
+        db::upsert_translations_batch(project.into(), vec![entry.clone()]).unwrap();
+        let (script, _) = build_runtime_rpy(project, "russian", false).unwrap();
+        assert!(!script.contains(SOURCE_SUBSTITUTIONS));
+        entry.block_type = "ui".into();
+        db::upsert_translations_batch(project.into(), vec![entry]).unwrap();
+        let rows = db::get_translations_for_file(project.into(), file.into()).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].line_number, 3);
+        let (script, counts) = build_runtime_rpy(project, "russian", false).unwrap();
+        assert_eq!((counts.ui, counts.say), (1, 0));
+        assert!(script.contains(SOURCE_SUBSTITUTIONS));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     // Фильтр служебных файлов RenForge при экспорте «Полная игра».
     #[test]
