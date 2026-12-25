@@ -4,6 +4,7 @@
       <div class="modal-header">
         <h2><Icon name="file" :size="16" /> {{ getFileName(currentFilePath) }}</h2>
         <div class="source-head-right">
+          <button v-if="searchHit && !editorDirty" class="btn btn-secondary" @click="backToResults">{{ t('source_back') }}</button>
           <button v-if="tab === 'original' && !loading && !error" class="btn btn-secondary pick-toggle"
                   :aria-pressed="picking" @click="picking = !picking">
             <Icon name="plus" :size="14" /> {{ t('source_pick') }}
@@ -29,6 +30,7 @@
                 :data-ln="i + 1"
                 class="src-line"
                 :class="{
+                  'src-search-hit': tab === 'original' && searchHit?.line === i + 1,
                   'src-hl': tab === 'original' && showExtracted && extractedLines.has(i + 1),
                   'src-cand': !picking && showCandidates && tab === 'original' && !extractedLines.has(i + 1) && candidateMap.has(i + 1)
                 }"
@@ -109,7 +111,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
-import { showSourceModal, currentFilePath, parsedBlocks, projectPath, targetLang, getFileName, showMsg } from '../store.js';
+import { showSourceModal, showFilesModal, sourceSearchHit, currentMode, editorDirty, currentFilePath, parsedBlocks, projectPath, targetLang, getFileName, showMsg } from '../store.js';
 import { addSourceStrings } from '../actions.js';
 import { sourceLiterals } from '../sourceLiterals.js';
 import { t } from '../locales.js';
@@ -228,7 +230,8 @@ const extractedLines = computed(() => {
   return set;
 });
 const extractedSorted = computed(() => [...extractedLines.value].sort((a, b) => a - b));
-const picking = ref(false);
+const searchHit = sourceSearchHit.value;
+const picking = ref(!!searchHit);
 const pickType = ref('ui');
 const selected = ref(new Map());
 const existing = computed(() => new Set(parsedBlocks.value.map(b => b.original)));
@@ -457,7 +460,32 @@ function setTab(name) {
   if (name === 'renforge' && renforge.value === null) load('renforge');
 }
 
-function close() { showSourceModal.value = false; }
+function backToResults() {
+  if (editorDirty.value) return;
+  sourceSearchHit.value = null;
+  showSourceModal.value = false;
+  currentMode.value = 'dashboard';
+  currentFilePath.value = '';
+  parsedBlocks.value = [];
+}
+
+function close() {
+  sourceSearchHit.value = null;
+  showFilesModal.value = false;
+  showSourceModal.value = false;
+}
+
+function revealMatch() {
+  const root = scrollEl.value;
+  const row = root?.querySelector('.src-search-hit');
+  if (!row) return;
+  row.scrollIntoView({ block: 'center', inline: 'nearest' });
+  const code = row.querySelector('code');
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = getComputedStyle(code).font;
+  const prefix = Array.from(lines.value[searchHit.line - 1]).slice(0, searchHit.column).join('');
+  root.scrollLeft = Math.max(0, ctx.measureText(prefix).width - root.clientWidth / 3);
+}
 
 // Перерисовка минимапа при смене контента/вкладки/извлечённых/кандидатов.
 watch([lines, tab, extractedLines, showCandidates, showExtracted], () => {
@@ -468,7 +496,7 @@ const onResize = () => { drawMinimap(); onScroll(); };
 onMounted(() => window.addEventListener('resize', onResize));
 onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 
-load('original');
+load('original').then(() => { if (searchHit) nextTick(revealMatch); });
 </script>
 
 <style scoped>
@@ -496,6 +524,7 @@ load('original');
 
 .src-line { display: flex; align-items: stretch; min-height: 20px; line-height: 1.6; border-left: 3px solid transparent; padding-right: 16px; }
 .src-line:hover { background: color-mix(in srgb, var(--text-muted) 8%, transparent); }
+.src-line.src-search-hit { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .src-hl { background: color-mix(in srgb, #52a06b 16%, transparent); border-left-color: #52a06b; }
 .src-hl:hover { background: color-mix(in srgb, #52a06b 24%, transparent); }
 .src-cand { background: color-mix(in srgb, var(--status-review) 13%, transparent); border-left-color: var(--status-review); }

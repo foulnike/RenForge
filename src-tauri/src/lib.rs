@@ -1,5 +1,6 @@
 pub mod coverage;
 mod migration;
+mod source_search;
 pub use migration::migrate_translations_core;
 pub mod db;
 mod interpolation;
@@ -898,7 +899,7 @@ async fn decompile_rpyc(app: tauri::AppHandle, project_path: String, file_path: 
     }
 
     let cache = std::path::Path::new(&project_path).join(".renforge").join("decomp").join(format!("{}.rpy", stem));
-    if cache.exists() {
+    if source_search::fresh(&cache, &rpyc) {
         if let Ok(s) = std::fs::read_to_string(&cache) {
             return Ok(s);
         }
@@ -2306,7 +2307,7 @@ pub fn run() {
             db::use_legacy_db,
             db::delete_translation_pair,
             tm::tm_contribute, tm::tm_fill, tm::tm_list, tm::tm_upsert, tm::tm_delete, tm::tm_count, tm::tm_clear,
-            preview_generated_translations, decompile_rpyc,
+            preview_generated_translations, decompile_rpyc, source_search::search_source_batch,
             get_delivery_hooks, save_delivery_hooks, validate_delivery_hook,
             coverage::read_uncovered, coverage::clear_uncovered
         ])

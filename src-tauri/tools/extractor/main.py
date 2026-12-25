@@ -46,9 +46,30 @@ def decompile_file(rpyc_path, out_path):
         options = decompiler.Options()
     decompiler.pprint(buf, ast, options)
     src = buf.getvalue()
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(src)
-    print("DECOMPILE_OK: %d chars -> %s" % (len(src), out_path))
+    import tempfile
+    with tempfile.NamedTemporaryFile(dir=Path(out_path).parent, delete=False) as f:
+        temp = f.name
+    try:
+        Path(temp).write_text(src, encoding="utf-8")
+        os.replace(temp, out_path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def decompile_batch(game, cache, files):
+    """Reuse one interpreter for a batch. A broken script must not stop the search."""
+    from pathlib import Path
+    game, cache = Path(game).resolve(), Path(cache).resolve()
+    for name in files:
+        try:
+            src = (game / name).with_suffix(".rpyc").resolve()
+            dst = (cache / name).resolve()
+            if not src.is_relative_to(game) or not dst.is_relative_to(cache) or dst.suffix != ".rpy":
+                raise ValueError("invalid script path")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            decompile_file(src, dst)
+        except Exception as exc:
+            print("DECOMPILE_ERROR: %a: %a" % (name, exc), file=sys.stderr)
 
 
 def detect_engine_version(input_dir):
@@ -617,6 +638,7 @@ def main():
     parser.add_argument("--list-languages", action="store_true",
                        help="Быстро вывести JSON доступных языков игры и выйти (без извлечения)")
     parser.add_argument("--decompile", help="Путь к .rpyc для декомпиляции (через unrpyc) в --out")
+    parser.add_argument("--decompile-batch", help="JSON array of relative .rpy paths for the source cache")
     parser.add_argument("--check-syntax", dest="check_syntax",
                        help="Проверить синтаксис Python-файла (compile) и выйти. 0 = ок, 1 = ошибка.")
     
@@ -646,6 +668,11 @@ def main():
             print(f"[ERROR] Файл не найден: {args.decompile}", file=sys.stderr)
             sys.exit(1)
         decompile_file(args.decompile, args.out)
+        print("DECOMPILE_OK")
+        return
+
+    if args.decompile_batch and args.dir and args.out:
+        decompile_batch(args.dir, args.out, json.loads(args.decompile_batch))
         return
     
     if not args.dir or not os.path.isdir(args.dir):

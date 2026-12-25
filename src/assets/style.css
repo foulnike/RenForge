@@ -480,6 +480,19 @@ body { margin: 0; padding: 0; background-color: var(--bg-base); font-family: sys
 
 .game-context-editor { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--border-main); }
 .game-context-label { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.game-context-heading { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.game-context-heading .icon-text-btn { display: flex; border-radius: 5px; }
+.game-context-heading .icon-text-btn:hover { background: var(--bg-hover); color: var(--accent); }
+dialog.context-dialog { width: min(940px, 92vw); height: min(800px, 84vh); padding: 0; margin: auto; color: var(--text-main); }
+.context-dialog[open] { display: flex; flex-direction: column; }
+.context-dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(2px); }
+.context-dialog .game-context-editor {
+  flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto;
+  margin: 0; padding: 16px 20px; border: 0; gap: 14px;
+}
+.context-dialog .game-context-editor textarea { height: 100%; min-height: 0; resize: none; font-size: 15px; line-height: 1.6; padding: 14px 16px; }
+.context-actions { width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.context-actions [role="alert"] { margin-right: auto; color: var(--error-text); }
 .game-context-editor .glossary-hint { margin: 0; }
 .game-context-editor textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; background: var(--bg-input); border: 1px solid var(--border-input); border-radius: 6px; color: var(--text-main); font: inherit; font-size: 13px; resize: vertical; }
 

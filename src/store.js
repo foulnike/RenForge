@@ -83,6 +83,7 @@ export const showDeliveryHooksModal = ref(false);
 export const showAboutModal = ref(false);
 // Модалка «Файлы игры» — обзор всех найденных файлов со статусом (извлечён/не извлечён/др. язык).
 export const showFilesModal = ref(false);
+export const sourceSearchHit = ref(null);
 // Модалка «Непокрытый текст» — отчёт диагностики покрытия (что видно в игре, но не в базе).
 export const showUncoveredModal = ref(false);
 // Блок ручной строки, открытый на редактирование (null = режим добавления).

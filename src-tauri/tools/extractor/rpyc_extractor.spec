@@ -5,7 +5,7 @@ import os
 # Вендоренный unrpyc (для режима --decompile «экспертного просмотра»).
 # Копируем .py-дерево (unrpyc.py, deobfuscate.py, пакет decompiler/) в бандл под unrpyc/,
 # исключая тяжёлые/ненужные каталоги. main.py добавит _MEIPASS/unrpyc в sys.path.
-_UNRPYC = r'd:\Renforge\Renforge\renforge\src-tauri\tools\unrpyc'
+_UNRPYC = os.path.abspath(os.path.join(SPECPATH, '..', 'unrpyc'))
 _SKIP = {'build', 'dist', '.github', '__pycache__', 'testcases', 'un.rpyc', '.git'}
 _unrpyc_datas = []
 for _root, _dirs, _files in os.walk(_UNRPYC):
@@ -18,7 +18,7 @@ for _root, _dirs, _files in os.walk(_UNRPYC):
             _unrpyc_datas.append((_full, _dest))
 
 a = Analysis(
-    ['d:\\Renforge\\Renforge\\renforge\\src-tauri\\tools\\extractor\\main.py'],
+    [os.path.join(SPECPATH, 'main.py')],
     pathex=[],
     binaries=[],
     datas=_unrpyc_datas,
@@ -51,5 +51,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    version=r'd:\Renforge\Renforge\renforge\src-tauri\tools\extractor\version_info.txt',
+    version=os.path.join(SPECPATH, 'version_info.txt'),
 )

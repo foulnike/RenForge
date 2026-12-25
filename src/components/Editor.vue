@@ -180,16 +180,40 @@
             </div>
 
             <form class="game-context-editor" @submit.prevent="persistGameContext">
-              <label class="game-context-label" for="game-context">{{ t('game_context') }}</label>
+              <div class="game-context-heading">
+                <label class="game-context-label" for="game-context">{{ t('game_context') }}</label>
+                <button type="button" class="icon-text-btn" @click="expandContext" aria-haspopup="dialog"
+                        :title="t('game_context_expand')" :aria-label="t('game_context_expand')">
+                  <Icon name="expand" :size="16" />
+                </button>
+              </div>
               <p id="game-context-hint" class="glossary-hint">{{ t('game_context_hint') }}</p>
-              <textarea id="game-context" v-model="gameContextDraft" rows="5"
+              <textarea id="game-context" ref="compactContext" v-model="gameContextDraft" rows="5"
                         aria-describedby="game-context-hint"></textarea>
-              <button type="submit" class="btn btn-secondary" :disabled="!projectPath || gameContextDraft === gameContext">
+              <button type="submit" class="btn btn-secondary" :disabled="!canSaveContext">
                 {{ t('save') }}
               </button>
             </form>
           </div>
         </aside>
+        <dialog ref="contextDialog" class="modal-content context-dialog" aria-labelledby="context-heading"
+                @keydown.ctrl.s.prevent="persistGameContext" @close="restoreContextSelection">
+          <div class="modal-header">
+            <h2 id="context-heading">{{ t('game_context') }}</h2>
+            <button type="button" class="icon-close-btn" @click="contextDialog.close()"
+                    :title="t('close')" :aria-label="t('close')"><Icon name="x" :size="18" /></button>
+          </div>
+          <form class="game-context-editor" @submit.prevent="persistGameContext">
+            <p class="glossary-hint" id="expanded-context-hint">{{ t('game_context_hint') }}</p>
+            <textarea ref="expandedContext" v-model="gameContextDraft" autofocus
+                      aria-labelledby="context-heading" aria-describedby="expanded-context-hint"></textarea>
+            <div class="context-actions">
+              <span v-if="contextSaveFailed" role="alert">{{ t('game_context_save_failed') }}</span>
+              <button type="button" class="btn btn-secondary" @click="contextDialog.close()">{{ t('close') }}</button>
+              <button type="submit" class="btn btn-primary" :disabled="!canSaveContext">{{ t('save') }}</button>
+            </div>
+          </form>
+        </dialog>
       </template>
     </template>
   </div>
@@ -212,15 +236,34 @@ import EmptyState from './EmptyState.vue';
 
 const glossaryOpen = ref(true);
 const gameContextDraft = ref(gameContext.value);
+const contextDialog = ref(null);
+const compactContext = ref(null);
+const expandedContext = ref(null);
+const contextSaveFailed = ref(false);
+const canSaveContext = computed(() => !!projectPath.value && gameContextDraft.value !== gameContext.value);
 watch([projectPath, gameContext], () => { gameContextDraft.value = gameContext.value; });
 
+function expandContext() {
+  contextSaveFailed.value = false;
+  const { selectionStart, selectionEnd } = compactContext.value;
+  contextDialog.value.showModal();
+  expandedContext.value.setSelectionRange(selectionStart, selectionEnd);
+}
+
+function restoreContextSelection() {
+  const { selectionStart, selectionEnd } = expandedContext.value;
+  compactContext.value.setSelectionRange(selectionStart, selectionEnd);
+}
+
 function persistGameContext() {
-  if (!projectPath.value || gameContextDraft.value === gameContext.value) return;
+  if (!canSaveContext.value) return;
   try {
     saveGameContext(gameContextDraft.value);
+    if (contextDialog.value.open) contextDialog.value.close();
     showMsg('success', t('game_context_saved'));
   } catch {
-    showMsg('error', t('game_context_save_failed'));
+    if (contextDialog.value.open) contextSaveFailed.value = true;
+    else showMsg('error', t('game_context_save_failed'));
   }
 }
 
