@@ -99,7 +99,8 @@ const LOGGER: &str = r#"    # RenForge coverage: collect runtime misses for this
         try:
             if not isinstance(s, _st) or not s or not _renforge_coverage_observing():
                 return
-            if len(_st) == 2 and isinstance(s, str):
+            # Ren'Py 8 aliases unicode to str. Only Python 2 byte strings need decoding.
+            if isinstance(s, bytes):
                 s = s.decode("utf-8")
             _k = (chan, s)
             if _k in _renforge_uncov_seen:
