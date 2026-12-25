@@ -51,7 +51,7 @@ Platform: **Windows x64**. License: **GPL-3.0**.
 - **Language pairs** — multiple translations (`source → target`) in a single project, each with its own database and progress, with quick switching.
 - **Translation editor** — line by line, with `{...}` tag and `[...]` variable integrity checks, a glossary, search, and translation transfer between game versions. Manual add/edit/delete of strings; per-string delivery channel override.
 - **Source viewer** — `.rpyc` decompilation (unrpyc) with syntax highlighting and a minimap: extracted strings are highlighted, potentially missed ones are offered for one-click adding.
-- **AI translation (LLM)** — local models (Ollama), a cloud OpenAI-compatible API, or the clipboard; in batches, in chunks, with response alignment checks.
+- **AI translation (LLM)** — local models (Ollama), a cloud OpenAI-compatible API, or the clipboard; in batches, in chunks, with response alignment checks. Expand the game context editor to write in a separate window. Saved context is included in the prompt.
 - **Translation Memory (TM)** — auto-accumulation of pairs and auto-fill of exact matches flagged "to review".
 - **Media** — localization of images and audio (with line transliteration for dubbing).
 - **Delivery** — language-independent runtime text substitution (no game language switching and no conflict with the game's own localization selector), hot reload (Shift+R), font replacement. Expert delivery hooks for non-standard statements.
@@ -61,8 +61,8 @@ Platform: **Windows x64**. License: **GPL-3.0**.
 
 From the release page:
 
-- **`RenForge_1.3.4_x64_en-US.msi`** — installer (MSI).
-- **`RenForge_v1.3.4_Portable.zip`** — portable build.
+- **`RenForge_1.3.5_x64_en-US.msi`** — installer (MSI).
+- **`RenForge_v1.3.5_Portable.zip`** — portable build.
 
 The WebView2 runtime is bundled into the installer (works offline).
 
@@ -77,6 +77,14 @@ The WebView2 runtime is bundled into the installer (works offline).
 5. "Images" / "Audio" — swap media.
 6. "Build mod" — inject the translation. Launch the game or press Shift+R for a hot reload.
 7. "Translations" → "Export": full game or mod only.
+
+### Finding missed strings
+
+Choose **Open source… → Source text**, enter a phrase, and click **Search**. Use **Not extracted** to limit the search to files with no database entries. RenForge caches decompiled scripts in `.renforge/decomp/` on the first search. Open a result, select the quoted text you want, click **Add**, and save the file in the editor.
+
+### Updating a translation
+
+Extract text in the new game version and choose **Update**. Select the previous version’s folder or its `.renforge` subfolder. Check the database name and translation count. RenForge matches the current language pair and also offers the legacy `renforge.db` database when available. Review the lines marked in yellow after migration.
 
 ## How it works
 

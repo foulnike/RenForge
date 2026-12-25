@@ -2,6 +2,20 @@
 
 [Русский](CHANGELOG.md) · **English**
 
+## [1.3.5]
+
+### Added
+
+- Search text across available `.rpy` and `.rpyc` scripts, filter files, and jump to matching lines. RenForge caches decompiled scripts for subsequent searches.
+- Select individual quoted strings, including function arguments, even in files skipped during extraction. Selected UI translations also apply to exact matches after variable substitution (#12).
+- An expanded game context editor that shares a draft with the sidebar.
+
+### Fixed
+
+- Coverage diagnostics now log missed strings on Ren’Py 8 (#5).
+- Translation migration finds the current language pair’s database and supports legacy `renforge.db` files. Unique text matches carry over across files without overwriting existing translations (#13).
+- The export menu stays within the window and is no longer clipped by the dashboard’s scroll area.
+
 ## [1.3.4]
 
 ### Fixed
