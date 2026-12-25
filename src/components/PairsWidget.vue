@@ -24,29 +24,31 @@
           <span class="pc-prog">{{ p.translated }} / {{ p.total }} <span class="pc-pct">{{ pct(p) }}%</span></span>
           <span class="pc-actions">
             <span class="pc-export-wrap">
-              <button class="pc-act" :title="t('export_translation')" @click.stop="toggleExportMenu(p)">
+              <button class="pc-act" :title="t('export_translation')" @click.stop="toggleExportMenu(p, $event.currentTarget)">
                 <Icon name="download" :size="15" />
               </button>
-              <div v-if="exportMenuFor === (p.pair || 'legacy')" class="export-menu" @click.stop>
-                <button class="export-opt" @click="doExportStrings(p)">
-                  <span class="export-opt-title">{{ t('export_strings') }}</span>
-                  <span class="export-opt-hint">{{ t('export_strings_hint') }}</span>
-                </button>
-                <template v-if="p.is_built">
-                  <button class="export-opt" @click="doExport(p, 'full')">
-                    <span class="export-opt-title">{{ t('export_full') }}</span>
-                    <span class="export-opt-hint">{{ t('export_full_hint') }}</span>
+              <Teleport v-if="exportMenuFor === (p.pair || 'legacy')" to=".app-container">
+                <div class="export-menu" :style="menuPosition" @click.stop>
+                  <button class="export-opt" @click="doExportStrings(p)">
+                    <span class="export-opt-title">{{ t('export_strings') }}</span>
+                    <span class="export-opt-hint">{{ t('export_strings_hint') }}</span>
                   </button>
-                  <button class="export-opt" @click="doExport(p, 'mod')">
-                    <span class="export-opt-title">{{ t('export_mod') }}</span>
-                    <span class="export-opt-hint">{{ t('export_mod_hint') }}</span>
-                  </button>
-                  <button class="export-opt export-opt-danger" @click="doRemove(p)">
-                    <span class="export-opt-title">{{ t('remove_mod') }}</span>
-                    <span class="export-opt-hint">{{ t('remove_mod_hint') }}</span>
-                  </button>
-                </template>
-              </div>
+                  <template v-if="p.is_built">
+                    <button class="export-opt" @click="doExport(p, 'full')">
+                      <span class="export-opt-title">{{ t('export_full') }}</span>
+                      <span class="export-opt-hint">{{ t('export_full_hint') }}</span>
+                    </button>
+                    <button class="export-opt" @click="doExport(p, 'mod')">
+                      <span class="export-opt-title">{{ t('export_mod') }}</span>
+                      <span class="export-opt-hint">{{ t('export_mod_hint') }}</span>
+                    </button>
+                    <button class="export-opt export-opt-danger" @click="doRemove(p)">
+                      <span class="export-opt-title">{{ t('remove_mod') }}</span>
+                      <span class="export-opt-hint">{{ t('remove_mod_hint') }}</span>
+                    </button>
+                  </template>
+                </div>
+              </Teleport>
             </span>
             <button
               v-if="!p.is_legacy"
@@ -71,10 +73,22 @@ import { t } from '../locales.js';
 import Icon from './Icon.vue';
 
 const exportMenuFor = ref(null);
+const menuPosition = ref({});
 
-function toggleExportMenu(p) {
+function toggleExportMenu(p, button) {
   const key = p.pair || 'legacy';
-  exportMenuFor.value = exportMenuFor.value === key ? null : key;
+  if (exportMenuFor.value === key) return closeMenu();
+  const rect = button.getBoundingClientRect();
+  const below = window.innerHeight - rect.bottom;
+  const above = rect.top;
+  menuPosition.value = {
+    right: `clamp(12px, ${window.innerWidth - rect.right}px, 100vw - 272px)`,
+    ...(below >= above
+      ? { top: `${rect.bottom + 6}px` }
+      : { bottom: `${window.innerHeight - rect.top + 6}px` }),
+    maxHeight: `${Math.max(above, below) - 18}px`,
+  };
+  exportMenuFor.value = key;
 }
 
 function doExport(p, mode) {
@@ -95,8 +109,19 @@ function doRemove(p) {
 }
 
 function closeMenu() { exportMenuFor.value = null; }
-onMounted(() => document.addEventListener('click', closeMenu));
-onUnmounted(() => document.removeEventListener('click', closeMenu));
+function onScroll(event) {
+  if (exportMenuFor.value && !event.target.closest?.('.export-menu')) closeMenu();
+}
+onMounted(() => {
+  document.addEventListener('click', closeMenu);
+  document.addEventListener('scroll', onScroll, true);
+  window.addEventListener('resize', closeMenu);
+});
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenu);
+  document.removeEventListener('scroll', onScroll, true);
+  window.removeEventListener('resize', closeMenu);
+});
 
 function pct(p) {
   return p.total > 0 ? Math.round((p.translated / p.total) * 100) : 0;
@@ -245,10 +270,11 @@ function pairTitle(p) {
 .pc-del:hover { color: #e05a5a; border-color: #e05a5a; background: rgba(224, 90, 90, .12); }
 
 .export-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 50;
+  position: fixed;
+  z-index: 200;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -261,6 +287,7 @@ function pairTitle(p) {
   cursor: default;
 }
 .export-opt {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;

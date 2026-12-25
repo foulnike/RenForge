@@ -142,10 +142,10 @@ pub struct DbEntry {
 /// Отчёт о миграции перевода между версиями игры.
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct MigrationReport {
-    pub carried_exact: u32,      // перенесено точно (id совпал, текст не менялся)
+    pub carried_exact: u32,      // перенесено точно (по id или уникальному оригиналу)
     pub carried_fuzzy: u32,      // перенесено с пометкой «требует проверки»
     pub new_strings: u32,        // действительно новые строки (аналога в старой версии нет)
-    pub still_untranslated: u32, // были и в старой версии, но без перевода (как и раньше)
+    pub still_untranslated: u32, // нет перевода или совпадение неоднозначно
     pub old_unused: u32,         // строк старого перевода не нашли места в новой версии
 }
 

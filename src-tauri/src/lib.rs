@@ -1,4 +1,6 @@
 pub mod coverage;
+mod migration;
+pub use migration::migrate_translations_core;
 pub mod db;
 mod interpolation;
 mod llm;
@@ -373,136 +375,6 @@ pub fn ingest_extracted_json(project_path: &str, out_json: &Path) -> Result<Stri
     }
 
     Ok(final_msg)
-}
-
-/// Переносит готовый перевод из старой версии игры (old_project_path) в новую
-/// (new_project_path). Точное совпадение id → перенос как 'translated';
-/// изменённый текст (fuzzy по тому же файлу) → перенос как 'outdated' + prev_original.
-pub fn migrate_translations_core(new_project_path: String, old_project_path: String)
-    -> Result<crate::models::MigrationReport, String>
-{
-    use std::collections::{HashMap, HashSet};
-
-    let old_db = Path::new(&old_project_path).join("renforge.db");
-    if !old_db.exists() {
-        return Err("В выбранной папке нет renforge.db — похоже, она не переводилась в RenForge.".to_string());
-    }
-
-    let old_conn = rusqlite::Connection::open(&old_db).map_err(|e| e.to_string())?;
-
-    // Загружаем строки старой версии:
-    //  - old_all_ids: все id (для отличия «новых» от «были и раньше»)
-    //  - old_trans_by_id: id -> перевод (только непустые) для точного переноса
-    //  - old_file_trans: переведённые строки по файлам (для fuzzy-переноса)
-    //  - old_file_origs: ВСЕ оригиналы по файлам (чтобы понять, новая ли строка)
-    let mut old_all_ids: HashSet<String> = HashSet::new();
-    let mut old_trans_by_id: HashMap<String, String> = HashMap::new();
-    let mut old_file_trans: HashMap<String, Vec<(String, String, bool)>> = HashMap::new();
-    let mut old_file_origs: HashMap<String, Vec<String>> = HashMap::new();
-    {
-        let mut stmt = old_conn.prepare(
-            "SELECT id, file_path, original, translation FROM translations"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |r| Ok((
-            r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?,
-            r.get::<_, Option<String>>(3)?.unwrap_or_default()
-        ))).map_err(|e| e.to_string())?;
-        for row in rows.flatten() {
-            let (id, file, orig, trans) = row;
-            old_all_ids.insert(id.clone());
-            old_file_origs.entry(file.clone()).or_default().push(orig.clone());
-            if !trans.is_empty() {
-                old_trans_by_id.insert(id, trans.clone());
-                old_file_trans.entry(file).or_default().push((orig, trans, false));
-            }
-        }
-    }
-    let total_old_translated = old_trans_by_id.len() as u32;
-
-    // Новые строки без перевода
-    let mut new_conn = crate::db::get_db_conn(&new_project_path).map_err(|e| e.to_string())?;
-    let mut new_rows: Vec<(String, String, String)> = Vec::new(); // (id, file, original)
-    {
-        let mut stmt = new_conn.prepare(
-            "SELECT id, file_path, original FROM translations WHERE translation IS NULL OR translation = ''"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |r| Ok((
-            r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?
-        ))).map_err(|e| e.to_string())?;
-        for row in rows.flatten() { new_rows.push(row); }
-    }
-
-    let mut report = crate::models::MigrationReport::default();
-    // (id, translation, status, prev_original)
-    let mut updates: Vec<(String, String, String, Option<String>)> = Vec::new();
-    const FUZZY_THRESHOLD: f64 = 0.7;
-
-    for (id, file, original) in &new_rows {
-        // 1) Точное совпадение id с переведённой строкой (текст не менялся)
-        if let Some(trans) = old_trans_by_id.get(id) {
-            updates.push((id.clone(), trans.clone(), "translated".to_string(), None));
-            report.carried_exact += 1;
-            continue;
-        }
-        // 2) id существовал в старой версии (был непереведён) — не новая строка
-        if old_all_ids.contains(id) {
-            report.still_untranslated += 1;
-            continue;
-        }
-        // 3) id новый → текст изменился ИЛИ строка действительно новая.
-        //    Сначала пробуем fuzzy-перенос с переведённой строкой того же файла.
-        let mut handled = false;
-        if let Some(cands) = old_file_trans.get_mut(file) {
-            let mut best_i: Option<usize> = None;
-            let mut best_score = FUZZY_THRESHOLD;
-            for (i, (oorig, _otrans, used)) in cands.iter().enumerate() {
-                if *used { continue; }
-                let score = strsim::normalized_levenshtein(original, oorig);
-                if score > best_score { best_score = score; best_i = Some(i); }
-            }
-            if let Some(i) = best_i {
-                let (oorig, otrans, used) = &mut cands[i];
-                *used = true;
-                updates.push((id.clone(), otrans.clone(), "outdated".to_string(), Some(oorig.clone())));
-                report.carried_fuzzy += 1;
-                handled = true;
-            }
-        }
-        if handled { continue; }
-        // 4) Перевода рядом нет. Похожа ли строка на какой-либо старый оригинал (пусть и без перевода)?
-        //    Если да — это изменённая строка, что и раньше была без перевода (не новая).
-        let changed_known = old_file_origs.get(file)
-            .map(|v| v.iter().any(|o| strsim::normalized_levenshtein(original, o) > FUZZY_THRESHOLD))
-            .unwrap_or(false);
-        if changed_known {
-            report.still_untranslated += 1;
-        } else {
-            report.new_strings += 1;
-        }
-    }
-
-    report.old_unused = total_old_translated.saturating_sub(report.carried_exact + report.carried_fuzzy);
-
-    // Применяем переносы
-    let tx = new_conn.transaction().map_err(|e| e.to_string())?;
-    {
-        let mut stmt = tx.prepare(
-            "UPDATE translations SET translation = ?1, status = ?2, prev_original = ?3 WHERE id = ?4"
-        ).map_err(|e| e.to_string())?;
-        for (id, trans, status, prev) in &updates {
-            stmt.execute(rusqlite::params![trans, status, prev, id]).map_err(|e| e.to_string())?;
-        }
-    }
-    tx.commit().map_err(|e| e.to_string())?;
-
-    Ok(report)
-}
-
-#[tauri::command]
-fn migrate_translations(new_project_path: String, old_project_path: String)
-    -> Result<crate::models::MigrationReport, String>
-{
-    migrate_translations_core(new_project_path, old_project_path)
 }
 
 #[tauri::command]
@@ -2388,7 +2260,7 @@ pub fn run() {
             prepare_writable, export_translation, llm::llm_chat_request, llm::llm_api_capabilities, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
             generate_translations, apply_renforge_patch, get_project_fonts, open_font_file, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
             get_audio_list, import_localized_audio, delete_localized_audio, extract_and_ingest_project,
-            migrate_translations,
+            migration::migration_sources, migration::migrate_translations,
             
             // Команды из модуля db
             db::search_in_db, 

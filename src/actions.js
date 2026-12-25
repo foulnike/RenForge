@@ -344,10 +344,10 @@ export async function removeMod(pair) {
 }
 
 // Перенос перевода из прошлой версии игры (fuzzy-миграция).
-export async function migrateTranslations(oldProjectPath) {
+export async function migrateTranslations(oldProjectPath, sourceName) {
   const report = await invoke('migrate_translations', {
     newProjectPath: projectPath.value,
-    oldProjectPath: oldProjectPath,
+    oldProjectPath, sourceName,
   });
   await refreshProject();
   return report;
