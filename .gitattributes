@@ -1,3 +1,10 @@
+*.js text eol=lf
+*.mjs text eol=lf
+*.vue text eol=lf
+*.css text eol=lf
+index.html text eol=lf
+package.json text eol=lf
+tests/*.json text eol=lf
 src-tauri/tools/** linguist-vendored
 src-tauri/icons/** linguist-vendored
 src-tauri/tools/unrpyc/testcases/** linguist-documentation

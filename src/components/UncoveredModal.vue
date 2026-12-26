@@ -3,38 +3,65 @@
     <div class="modal-content uc-modal">
       <div class="modal-header">
         <h2><Icon name="search" :size="16" /> {{ t('uncovered_title') }}</h2>
-        <button class="icon-close-btn" @click="close" :title="t('close')"><Icon name="x" :size="18" /></button>
+        <button class="icon-close-btn" @click="close" :title="t('close')">
+          <Icon name="x" :size="18" />
+        </button>
       </div>
 
       <div class="uc-toolbar">
         <div class="editor-search-wrap uc-search">
           <span class="editor-search-icon"><Icon name="search" :size="14" /></span>
           <input v-model="query" :placeholder="t('files_modal_search')" class="editor-search" />
-          <button v-if="query" class="editor-search-clear" @click="query = ''" :title="t('close')"><Icon name="x" :size="13" /></button>
-        </div>
-        <div class="segmented-control">
-          <button v-for="filter in filters" :key="filter.id" :class="['seg-btn', { active: selectedFilter === filter.id }]"
-                  :aria-pressed="selectedFilter === filter.id" @click="selectedFilter = filter.id">
-            {{ t(filter.label) }}<span v-if="filter.count" class="uc-count"> {{ filter.count }}</span>
+          <button v-if="query" class="editor-search-clear" @click="query = ''" :title="t('close')">
+            <Icon name="x" :size="13" />
           </button>
         </div>
-        <button class="btn btn-outline" :disabled="loading" @click="refresh"><Icon name="undo" :size="14" /> {{ t('uncov_refresh') }}</button>
-        <button class="btn btn-outline icon-danger" :disabled="loading" @click="doClear"><Icon name="trash" :size="14" /> {{ t('uncov_clear') }}</button>
+        <div class="segmented-control">
+          <button
+            v-for="filter in filters"
+            :key="filter.id"
+            :class="['seg-btn', { active: selectedFilter === filter.id }]"
+            :aria-pressed="selectedFilter === filter.id"
+            @click="selectedFilter = filter.id"
+          >
+            {{ t(filter.label)
+            }}<span v-if="filter.count" class="uc-count"> {{ filter.count }}</span>
+          </button>
+        </div>
+        <button class="btn btn-outline" :disabled="loading" @click="refresh">
+          <Icon name="undo" :size="14" /> {{ t('uncov_refresh') }}
+        </button>
+        <button class="btn btn-outline icon-danger" :disabled="loading" @click="doClear">
+          <Icon name="trash" :size="14" /> {{ t('uncov_clear') }}
+        </button>
       </div>
 
       <p class="uc-hint">{{ t('uncovered_hint') }}</p>
 
       <div class="uc-body">
-        <div v-if="loading" class="uc-status"><span class="uc-spinner"></span> {{ t('loading_editor') }}</div>
-        <div v-else-if="!visible.length" class="uc-status">{{ t(entries.length ? 'uncov_no_matches' : 'uncov_empty') }}</div>
+        <div v-if="loading" class="uc-status">
+          <span class="uc-spinner"></span> {{ t('loading_editor') }}
+        </div>
+        <div v-else-if="!visible.length" class="uc-status">
+          {{ t(entries.length ? 'uncov_no_matches' : 'uncov_empty') }}
+        </div>
         <div v-else class="uc-list">
           <div v-for="e in visible" :key="e.chan + '\t' + e.text" class="uc-row">
             <span class="uc-chan" :class="'uc-chan-' + e.chan">{{ e.chan }}</span>
             <span class="uc-text" :title="e.text">{{ e.text }}</span>
             <span class="uc-actions">
-              <span v-if="e.translated" class="uc-badge uc-badge-delivery">{{ t('uncov_delivery_miss') }}</span>
+              <span v-if="e.translated" class="uc-badge uc-badge-delivery">{{
+                t('uncov_delivery_miss')
+              }}</span>
               <span v-else-if="e.in_db" class="uc-badge">{{ t('uncov_in_db') }}</span>
-              <button v-else class="btn btn-outline uc-add" @click="add(e)" :title="t('cand_add_hint')"><Icon name="plus" :size="13" /> {{ t('manual_add_btn') }}</button>
+              <button
+                v-else
+                class="btn btn-outline uc-add"
+                @click="add(e)"
+                :title="t('cand_add_hint')"
+              >
+                <Icon name="plus" :size="13" /> {{ t('manual_add_btn') }}
+              </button>
             </span>
           </div>
         </div>
@@ -44,81 +71,197 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
-import { showUncoveredModal, projectPath, showMsg } from '../store.js';
-import { addManualString } from '../actions.js';
-import { t } from '../locales.js';
-import Icon from './Icon.vue';
+import { ref, computed, onMounted } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import { showUncoveredModal, projectPath, showMsg } from '../store.js'
+import { addManualString } from '../actions.js'
+import { t } from '../locales.js'
+import Icon from './Icon.vue'
 
-const entries = ref([]);
-const loading = ref(true);
-const query = ref('');
-const selectedFilter = ref('candidates');
-const candidates = computed(() => entries.value.filter(entry => !entry.in_db));
-const deliveryMisses = computed(() => entries.value.filter(entry => entry.in_db && entry.translated));
+const entries = ref([])
+const loading = ref(true)
+const query = ref('')
+const selectedFilter = ref('candidates')
+const candidates = computed(() => entries.value.filter((entry) => !entry.in_db))
+const deliveryMisses = computed(() =>
+  entries.value.filter((entry) => entry.in_db && entry.translated),
+)
 const filters = computed(() => [
   { id: 'candidates', label: 'uncov_filter_candidates', count: candidates.value.length },
   { id: 'delivery', label: 'uncov_filter_delivery', count: deliveryMisses.value.length },
   { id: 'all', label: 'files_filter_all', count: entries.value.length },
-]);
+])
 
 async function refresh() {
-  loading.value = true;
-  try { entries.value = (await invoke('read_uncovered', { projectPath: projectPath.value })) || []; }
-  catch (error) { showMsg('error', error.toString()); }
-  finally { loading.value = false; }
+  loading.value = true
+  try {
+    entries.value = (await invoke('read_uncovered', { projectPath: projectPath.value })) || []
+  } catch (error) {
+    showMsg('error', error.toString())
+  } finally {
+    loading.value = false
+  }
 }
-onMounted(refresh);
+onMounted(refresh)
 
 const visible = computed(() => {
-  const rows = selectedFilter.value === 'all' ? entries.value
-    : selectedFilter.value === 'delivery' ? deliveryMisses.value : candidates.value;
-  const q = query.value.trim().toLowerCase();
-  return q ? rows.filter(entry => entry.text.toLowerCase().includes(q)) : rows;
-});
+  const rows =
+    selectedFilter.value === 'all'
+      ? entries.value
+      : selectedFilter.value === 'delivery'
+        ? deliveryMisses.value
+        : candidates.value
+  const q = query.value.trim().toLowerCase()
+  return q ? rows.filter((entry) => entry.text.toLowerCase().includes(q)) : rows
+})
 
 // Добавить непокрытую строку в «Ручные строки» (перевести потом в редакторе).
 async function add(e) {
-  const type = e.chan === 'say' ? 'dialogue' : 'ui';
+  const type = e.chan === 'say' ? 'dialogue' : 'ui'
   try {
-    const id = await addManualString(e.text, '', type, false);
-    if (!id) return;
-    entries.value.forEach(entry => {
-      if (entry.text === e.text) entry.in_db = true;
-    });
-    showMsg('success', t('uncov_added'), 2000);
-  } catch (err) { showMsg('error', err.toString()); }
+    const id = await addManualString(e.text, '', type, false)
+    if (!id) return
+    entries.value.forEach((entry) => {
+      if (entry.text === e.text) entry.in_db = true
+    })
+    showMsg('success', t('uncov_added'), 2000)
+  } catch (err) {
+    showMsg('error', err.toString())
+  }
 }
 async function doClear() {
-  loading.value = true;
-  try { await invoke('clear_uncovered', { projectPath: projectPath.value }); entries.value = []; }
-  catch (err) { showMsg('error', err.toString()); }
-  finally { loading.value = false; }
+  loading.value = true
+  try {
+    await invoke('clear_uncovered', { projectPath: projectPath.value })
+    entries.value = []
+  } catch (err) {
+    showMsg('error', err.toString())
+  } finally {
+    loading.value = false
+  }
 }
-function close() { showUncoveredModal.value = false; }
+function close() {
+  showUncoveredModal.value = false
+}
 </script>
 
 <style scoped>
-.uc-modal { width: 820px; max-width: 92vw; height: 78vh; display: flex; flex-direction: column; }
-.uc-toolbar { display: flex; align-items: center; gap: 12px; padding: 18px 24px 10px; flex-wrap: wrap; }
-.uc-search { flex: 1 1 220px; min-width: 0; }
-.uc-count { opacity: .7; font-variant-numeric: tabular-nums; margin-left: 3px; }
-.uc-hint { font-size: 12px; color: var(--text-muted); margin: 0; padding: 0 24px 14px; line-height: 1.45; }
-.uc-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 22px; }
-.uc-list { display: flex; flex-direction: column; gap: 7px; }
-.uc-row {
-  display: flex; align-items: center; gap: 14px; width: 100%;
-  padding: 11px 16px; border-radius: 10px;
-  background: var(--bg-panel); border: 1px solid var(--border-input);
+.uc-modal {
+  width: 820px;
+  max-width: 92vw;
+  height: 78vh;
+  display: flex;
+  flex-direction: column;
 }
-.uc-chan { flex: 0 0 auto; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 3px 8px; border-radius: 6px; color: var(--text-secondary); background: color-mix(in srgb, var(--text-muted) 14%, transparent); min-width: 48px; text-align: center; }
-.uc-chan-say { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.uc-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--text-main); }
-.uc-actions { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 10px; }
-.uc-badge { font-size: 10px; color: var(--text-muted); background: color-mix(in srgb, var(--text-muted) 14%, transparent); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-.uc-badge-delivery { color: var(--status-progress); background: color-mix(in srgb, var(--status-progress) 14%, transparent); }
-.uc-add { padding: 5px 12px; }
-.uc-status { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 40px 24px; text-align: center; color: var(--text-muted); line-height: 1.5; }
-.uc-spinner { width: 16px; height: 16px; border: 2px solid color-mix(in srgb, var(--text-muted) 35%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; display: inline-block; }
+.uc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px 10px;
+  flex-wrap: wrap;
+}
+.uc-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.uc-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+  margin-left: 3px;
+}
+.uc-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+  padding: 0 24px 14px;
+  line-height: 1.45;
+}
+.uc-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 24px 22px;
+}
+.uc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.uc-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-input);
+}
+.uc-chan {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+  min-width: 48px;
+  text-align: center;
+}
+.uc-chan-say {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.uc-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+.uc-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.uc-badge {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.uc-badge-delivery {
+  color: var(--status-progress);
+  background: color-mix(in srgb, var(--status-progress) 14%, transparent);
+}
+.uc-add {
+  padding: 5px 12px;
+}
+.uc-status {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.uc-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--text-muted) 35%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  display: inline-block;
+}
 </style>

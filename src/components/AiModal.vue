@@ -1,172 +1,308 @@
 <template>
   <div class="modal-overlay" @click.self="isAiModalOpen = false">
-      <div class="modal-content ai-modal">
-          <div class="modal-header">
-              <h2>{{ t('modal_ai_title') }}</h2>
-              <button class="icon-close-btn" @click="isAiModalOpen = false" :title="t('close')"><Icon name="x" :size="18" /></button>
-          </div>
-
-          <div class="modal-scroll-body">
-              <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА -->
-              <div class="segmented-control ai-mode-switch">
-                  <button :class="['seg-btn', { active: aiTab === 'ollama' }]" @click="aiTab = 'ollama'">{{ t('ai_tabs_local') }}</button>
-                  <button :class="['seg-btn', { active: aiTab === 'api' }]" @click="aiTab = 'api'">{{ t('ai_tabs_api') }}</button>
-                  <button :class="['seg-btn', { active: aiTab === 'manual' }]" @click="aiTab = 'manual'">{{ t('ai_tabs_manual') }}</button>
-              </div>
-
-              <!-- ДИАПАЗОН -->
-              <div class="ai-range-bar">
-                  <div class="ai-range-inputs">
-                      <span>{{ t('from') }}</span><input type="number" v-model="aiStart" min="1" :max="parsedBlocks.length" />
-                      <span>{{ t('to') }}</span><input type="number" v-model="aiEnd" min="1" :max="parsedBlocks.length" />
-                  </div>
-                  <div class="ai-presets">
-                      <button class="chip" @click="presetAll">{{ t('f_all') }}</button>
-                      <button class="chip" @click="presetUntranslated">{{ t('f_todo') }}</button>
-                      <button class="chip" @click="presetFirst30">{{ t('ai_first_30') }}</button>
-                  </div>
-                  <span class="ai-selected-count">{{ selectedCount }} {{ t('strings_word') }}</span>
-              </div>
-
-              <!-- ПРОМПТ (сворачиваемый) -->
-              <div class="ai-disclosure">
-                  <button id="ai-prompt-toggle" class="ai-disclosure-head" type="button"
-                          :aria-expanded="showPromptSettings" aria-controls="ai-prompt-settings"
-                          @click="showPromptSettings = !showPromptSettings">
-                      <Icon name="edit" :size="14" />
-                      <span>{{ t('ai_prompt_settings') }}</span>
-                      <span class="ai-chevron">{{ showPromptSettings ? '▾' : '▸' }}</span>
-                  </button>
-                  <div v-show="showPromptSettings" id="ai-prompt-settings" class="ai-disclosure-body"
-                       role="region" aria-labelledby="ai-prompt-toggle" tabindex="0">
-                      <label class="ai-field-label" for="ai-system-prompt">{{ t('ai_system_label') }}</label>
-                      <textarea id="ai-system-prompt" class="ai-system-input" v-model="ollamaSystem"
-                                @change="saveAiSettings" rows="8"></textarea>
-                      <p class="ai-prompt-hint">{{ t('ai_prompt_hint') }}</p>
-                      <div class="ai-chunk-row" v-if="aiTab !== 'manual'">
-                          <label>{{ t('ai_chunk_size') }}</label>
-                          <input type="number" v-model="chunkSize" min="1" max="200" @change="saveAiSettings" />
-                          <span class="ai-prompt-hint" style="margin:0;">{{ t('ai_chunk_hint') }}</span>
-                      </div>
-                      <div class="ai-disclosure-foot">
-                          <label class="toggle-hidden" style="margin: 0;">
-                              <input type="checkbox" v-model="includeSpeaker" @change="saveAiSettings" />
-                              {{ t('ai_include_speaker') }}
-                          </label>
-                          <button class="btn btn-secondary" @click="resetPrompt">{{ t('ai_reset_prompt') }}</button>
-                      </div>
-                  </div>
-              </div>
-
-              <!-- РЕЖИМ: OLLAMA -->
-              <template v-if="aiTab === 'ollama'">
-                  <div class="ai-settings-grid">
-                      <label>URL</label>
-                      <input type="text" v-model="ollamaUrl" />
-                      <label>{{ t('ai_model') }}</label>
-                      <input type="text" v-model="ollamaModel" />
-                      <label>{{ t('ai_temperature') }}</label>
-                      <div class="ai-temp-row">
-                          <input type="range" v-model="ollamaTemp" min="0" max="1.5" step="0.05" @change="saveAiSettings" />
-                          <span class="ai-temp-val">{{ Number(ollamaTemp).toFixed(2) }}</span>
-                      </div>
-                  </div>
-                  <p class="ai-prompt-hint ai-ollama-hint">{{ t('ai_ollama_hint') }}</p>
-              </template>
-
-              <!-- РЕЖИМ: ОБЛАЧНЫЙ API -->
-              <template v-if="aiTab === 'api'">
-                  <div class="ai-settings-grid">
-                      <label>URL</label>
-                      <input type="text" v-model="apiUrl" @change="saveApiSettings" placeholder="https://api.openai.com/v1" />
-                      <label>{{ t('ai_api_key') }}</label>
-                      <div class="ai-key-field">
-                        <input type="password" v-model="apiKey" :aria-label="t('ai_api_key')" :disabled="savingKey"
-                               :placeholder="hasKey ? t('ai_key_saved') : 'sk-...'" autocomplete="off"
-                               @keydown.enter.prevent="saveKey()" />
-                        <button v-if="apiKey.trim()" class="btn btn-secondary" :disabled="savingKey" @click="saveKey()">{{ t('save') }}</button>
-                        <button v-else-if="hasKey" class="icon-close-btn" :disabled="savingKey" @click="saveKey(true)"
-                                :title="t('ai_key_remove')" :aria-label="t('ai_key_remove')"><Icon name="trash" :size="15" /></button>
-                      </div>
-                      <label>{{ t('ai_model') }}</label>
-                      <input type="text" v-model="apiModel" @change="saveApiSettings" placeholder="gpt-4o-mini" />
-                      <template v-if="apiEffortLevels.length">
-                          <label for="ai-api-effort">{{ t('ai_api_effort') }}</label>
-                          <select id="ai-api-effort" class="settings-select" v-model="selectedApiEffort">
-                              <option value="">{{ apiDefaultEffortLabel }}</option>
-                              <option v-for="level in apiEffortLevels" :key="level" :value="level">{{ level }}</option>
-                          </select>
-                      </template>
-                      <template v-if="apiTemperatureAvailable">
-                          <label for="ai-api-temperature">{{ t('ai_temperature') }}</label>
-                          <div class="ai-temp-row">
-                              <input id="ai-api-temperature" type="range" :value="apiTemperatureValue"
-                                     min="0" :max="apiCapabilities.temperatureMax" step="0.05"
-                                     @input="apiTemp = $event.target.valueAsNumber" @change="saveApiModelSettings" />
-                              <span class="ai-temp-val">{{ apiTemperatureValue.toFixed(2) }}</span>
-                          </div>
-                      </template>
-                      <div v-if="apiCapabilitiesLoading || apiCapabilitiesUnavailable" class="ai-api-capabilities">
-                          <p class="ai-prompt-hint" role="status">
-                              {{ t(apiCapabilitiesLoading ? 'ai_api_capabilities_loading' : 'ai_api_capabilities_unavailable') }}
-                          </p>
-                          <button v-if="apiCapabilitiesUnavailable" type="button" class="btn btn-secondary"
-                                  @click="loadApiCapabilities(true)">{{ t('ai_api_capabilities_check') }}</button>
-                      </div>
-                  </div>
-                  <p class="ai-prompt-hint ai-ollama-hint">{{ t('ai_api_hint') }}</p>
-              </template>
-
-              <!-- РЕЖИМ: ВРУЧНУЮ -->
-              <template v-if="aiTab === 'manual'">
-                  <div class="ai-step">
-                      <span class="ai-step-badge">1</span>
-                      <div class="ai-step-body">
-                          <div class="ai-step-title">{{ t('step_1') }}</div>
-                          <p>{{ t('step_1_desc') }}</p>
-                          <button class="btn btn-secondary" @click="prepareAiBatch()"><Icon name="copy" :size="14" /> {{ t('copy_ai') }}</button>
-                      </div>
-                  </div>
-                  <div class="ai-step">
-                      <span class="ai-step-badge">2</span>
-                      <div class="ai-step-body">
-                          <div class="ai-step-title">{{ t('step_2') }}</div>
-                          <p>{{ t('step_2_desc') }}</p>
-                          <textarea v-model="aiInput" placeholder="1. Hello, world!&#10;2. How are you?"></textarea>
-                      </div>
-                  </div>
-              </template>
-          </div>
-
-          <!-- ЗАКРЕПЛЁННЫЙ ФУТЕР -->
-          <div class="ai-footer">
-              <span class="ai-footer-info">{{ t('target_lang') }}: <b>{{ targetLang }}</b></span>
-              <button v-if="(isOllamaTranslating || isApiTranslating) && !aiCancel" class="btn btn-secondary" @click="cancelAi">{{ t('cancel_btn') }}</button>
-              <button v-if="aiTab === 'ollama'" class="btn btn-primary ai-run-btn" @click="runLocalLLM" :disabled="isOllamaTranslating || selectedCount === 0">
-                  <span v-if="isOllamaTranslating" class="btn-spinner"></span>
-                  {{ isOllamaTranslating ? t('ai_processing') : t('ai_translate_btn') }}
-              </button>
-              <button v-else-if="aiTab === 'api'" class="btn btn-primary ai-run-btn" @click="runApiLLM" :disabled="isApiTranslating || selectedCount === 0">
-                  <span v-if="isApiTranslating" class="btn-spinner"></span>
-                  {{ isApiTranslating ? t('ai_api_processing') : t('ai_api_translate_btn') }}
-              </button>
-              <button v-else class="btn btn-primary ai-run-btn" @click="importAiBatch" :disabled="!aiInput.trim()">
-                  {{ t('apply_ai') }}
-              </button>
-          </div>
+    <div class="modal-content ai-modal">
+      <div class="modal-header">
+        <h2>{{ t('modal_ai_title') }}</h2>
+        <button class="icon-close-btn" @click="isAiModalOpen = false" :title="t('close')">
+          <Icon name="x" :size="18" />
+        </button>
       </div>
+
+      <div class="modal-scroll-body">
+        <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА -->
+        <div class="segmented-control ai-mode-switch">
+          <button :class="['seg-btn', { active: aiTab === 'ollama' }]" @click="aiTab = 'ollama'">
+            {{ t('ai_tabs_local') }}
+          </button>
+          <button :class="['seg-btn', { active: aiTab === 'api' }]" @click="aiTab = 'api'">
+            {{ t('ai_tabs_api') }}
+          </button>
+          <button :class="['seg-btn', { active: aiTab === 'manual' }]" @click="aiTab = 'manual'">
+            {{ t('ai_tabs_manual') }}
+          </button>
+        </div>
+
+        <!-- ДИАПАЗОН -->
+        <div class="ai-range-bar">
+          <div class="ai-range-inputs">
+            <span>{{ t('from') }}</span><input
+              type="number"
+              v-model="aiStart"
+              min="1"
+              :max="parsedBlocks.length"
+            />
+            <span>{{ t('to') }}</span><input
+              type="number"
+              v-model="aiEnd"
+              min="1"
+              :max="parsedBlocks.length"
+            />
+          </div>
+          <div class="ai-presets">
+            <button class="chip" @click="presetAll">{{ t('f_all') }}</button>
+            <button class="chip" @click="presetUntranslated">{{ t('f_todo') }}</button>
+            <button class="chip" @click="presetFirst30">{{ t('ai_first_30') }}</button>
+          </div>
+          <span class="ai-selected-count">{{ selectedCount }} {{ t('strings_word') }}</span>
+        </div>
+
+        <!-- ПРОМПТ (сворачиваемый) -->
+        <div class="ai-disclosure">
+          <button
+            id="ai-prompt-toggle"
+            class="ai-disclosure-head"
+            type="button"
+            :aria-expanded="showPromptSettings"
+            aria-controls="ai-prompt-settings"
+            @click="showPromptSettings = !showPromptSettings"
+          >
+            <Icon name="edit" :size="14" />
+            <span>{{ t('ai_prompt_settings') }}</span>
+            <span class="ai-chevron">{{ showPromptSettings ? '▾' : '▸' }}</span>
+          </button>
+          <div
+            v-show="showPromptSettings"
+            id="ai-prompt-settings"
+            class="ai-disclosure-body"
+            role="region"
+            aria-labelledby="ai-prompt-toggle"
+            tabindex="0"
+          >
+            <label class="ai-field-label" for="ai-system-prompt">{{ t('ai_system_label') }}</label>
+            <textarea
+              id="ai-system-prompt"
+              class="ai-system-input"
+              v-model="ollamaSystem"
+              @change="saveAiSettings"
+              rows="8"
+            ></textarea>
+            <p class="ai-prompt-hint">{{ t('ai_prompt_hint') }}</p>
+            <div class="ai-chunk-row" v-if="aiTab !== 'manual'">
+              <label>{{ t('ai_chunk_size') }}</label>
+              <input type="number" v-model="chunkSize" min="1" max="200" @change="saveAiSettings" />
+              <span class="ai-prompt-hint" style="margin: 0">{{ t('ai_chunk_hint') }}</span>
+            </div>
+            <div class="ai-disclosure-foot">
+              <label class="toggle-hidden" style="margin: 0">
+                <input type="checkbox" v-model="includeSpeaker" @change="saveAiSettings" />
+                {{ t('ai_include_speaker') }}
+              </label>
+              <button class="btn btn-secondary" @click="resetPrompt">
+                {{ t('ai_reset_prompt') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- РЕЖИМ: OLLAMA -->
+        <template v-if="aiTab === 'ollama'">
+          <div class="ai-settings-grid">
+            <label>URL</label>
+            <input type="text" v-model="ollamaUrl" />
+            <label>{{ t('ai_model') }}</label>
+            <input type="text" v-model="ollamaModel" />
+            <label>{{ t('ai_temperature') }}</label>
+            <div class="ai-temp-row">
+              <input
+                type="range"
+                v-model="ollamaTemp"
+                min="0"
+                max="1.5"
+                step="0.05"
+                @change="saveAiSettings"
+              />
+              <span class="ai-temp-val">{{ Number(ollamaTemp).toFixed(2) }}</span>
+            </div>
+          </div>
+          <p class="ai-prompt-hint ai-ollama-hint">{{ t('ai_ollama_hint') }}</p>
+        </template>
+
+        <!-- РЕЖИМ: ОБЛАЧНЫЙ API -->
+        <template v-if="aiTab === 'api'">
+          <div class="ai-settings-grid">
+            <label>URL</label>
+            <input
+              type="text"
+              v-model="apiUrl"
+              @change="saveApiSettings"
+              placeholder="https://api.openai.com/v1"
+            />
+            <label>{{ t('ai_api_key') }}</label>
+            <div class="ai-key-field">
+              <input
+                type="password"
+                v-model="apiKey"
+                :aria-label="t('ai_api_key')"
+                :disabled="savingKey"
+                :placeholder="hasKey ? t('ai_key_saved') : 'sk-...'"
+                autocomplete="off"
+                @keydown.enter.prevent="saveKey()"
+              />
+              <button
+                v-if="apiKey.trim()"
+                class="btn btn-secondary"
+                :disabled="savingKey"
+                @click="saveKey()"
+              >
+                {{ t('save') }}
+              </button>
+              <button
+                v-else-if="hasKey"
+                class="icon-close-btn"
+                :disabled="savingKey"
+                @click="saveKey(true)"
+                :title="t('ai_key_remove')"
+                :aria-label="t('ai_key_remove')"
+              >
+                <Icon name="trash" :size="15" />
+              </button>
+            </div>
+            <label>{{ t('ai_model') }}</label>
+            <input
+              type="text"
+              v-model="apiModel"
+              @change="saveApiSettings"
+              placeholder="gpt-4o-mini"
+            />
+            <template v-if="apiEffortLevels.length">
+              <label for="ai-api-effort">{{ t('ai_api_effort') }}</label>
+              <select id="ai-api-effort" class="settings-select" v-model="selectedApiEffort">
+                <option value="">{{ apiDefaultEffortLabel }}</option>
+                <option v-for="level in apiEffortLevels" :key="level" :value="level">
+                  {{ level }}
+                </option>
+              </select>
+            </template>
+            <template v-if="apiTemperatureAvailable">
+              <label for="ai-api-temperature">{{ t('ai_temperature') }}</label>
+              <div class="ai-temp-row">
+                <input
+                  id="ai-api-temperature"
+                  type="range"
+                  :value="apiTemperatureValue"
+                  min="0"
+                  :max="apiCapabilities.temperatureMax"
+                  step="0.05"
+                  @input="apiTemp = $event.target.valueAsNumber"
+                  @change="saveApiModelSettings"
+                />
+                <span class="ai-temp-val">{{ apiTemperatureValue.toFixed(2) }}</span>
+              </div>
+            </template>
+            <div
+              v-if="apiCapabilitiesLoading || apiCapabilitiesUnavailable"
+              class="ai-api-capabilities"
+            >
+              <p class="ai-prompt-hint" role="status">
+                {{
+                  t(
+                    apiCapabilitiesLoading
+                      ? 'ai_api_capabilities_loading'
+                      : 'ai_api_capabilities_unavailable',
+                  )
+                }}
+              </p>
+              <button
+                v-if="apiCapabilitiesUnavailable"
+                type="button"
+                class="btn btn-secondary"
+                @click="loadApiCapabilities(true)"
+              >
+                {{ t('ai_api_capabilities_check') }}
+              </button>
+            </div>
+          </div>
+          <p class="ai-prompt-hint ai-ollama-hint">{{ t('ai_api_hint') }}</p>
+        </template>
+
+        <!-- РЕЖИМ: ВРУЧНУЮ -->
+        <template v-if="aiTab === 'manual'">
+          <div class="ai-step">
+            <span class="ai-step-badge">1</span>
+            <div class="ai-step-body">
+              <div class="ai-step-title">{{ t('step_1') }}</div>
+              <p>{{ t('step_1_desc') }}</p>
+              <button class="btn btn-secondary" @click="prepareAiBatch()">
+                <Icon name="copy" :size="14" /> {{ t('copy_ai') }}
+              </button>
+            </div>
+          </div>
+          <div class="ai-step">
+            <span class="ai-step-badge">2</span>
+            <div class="ai-step-body">
+              <div class="ai-step-title">{{ t('step_2') }}</div>
+              <p>{{ t('step_2_desc') }}</p>
+              <textarea
+                v-model="aiInput"
+                placeholder="1. Hello, world!&#10;2. How are you?"
+              ></textarea>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- ЗАКРЕПЛЁННЫЙ ФУТЕР -->
+      <div class="ai-footer">
+        <span class="ai-footer-info"
+          >{{ t('target_lang') }}: <b>{{ targetLang }}</b></span
+        >
+        <button
+          v-if="(isOllamaTranslating || isApiTranslating) && !aiCancel"
+          class="btn btn-secondary"
+          @click="cancelAi"
+        >
+          {{ t('cancel_btn') }}
+        </button>
+        <button
+          v-if="aiTab === 'ollama'"
+          class="btn btn-primary ai-run-btn"
+          @click="runLocalLLM"
+          :disabled="isOllamaTranslating || selectedCount === 0"
+        >
+          <span v-if="isOllamaTranslating" class="btn-spinner"></span>
+          {{ isOllamaTranslating ? t('ai_processing') : t('ai_translate_btn') }}
+        </button>
+        <button
+          v-else-if="aiTab === 'api'"
+          class="btn btn-primary ai-run-btn"
+          @click="runApiLLM"
+          :disabled="isApiTranslating || selectedCount === 0"
+        >
+          <span v-if="isApiTranslating" class="btn-spinner"></span>
+          {{ isApiTranslating ? t('ai_api_processing') : t('ai_api_translate_btn') }}
+        </button>
+        <button
+          v-else
+          class="btn btn-primary ai-run-btn"
+          @click="importAiBatch"
+          :disabled="!aiInput.trim()"
+        >
+          {{ t('apply_ai') }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
-import { defaultApiUrl } from '../apiKeys.js';
-import { isAiModalOpen, parsedBlocks, targetLang, glossary, gameContext, charMap, showMsg, currentFilePath, editorDirty, editorResizeTick } from '../store.js';
-import { getBlockStatus } from '../actions.js';
-import { stripLeadingPrefix } from '../diagnostics.js';
-import { t } from '../locales.js';
-import Icon from './Icon.vue';
+import { ref, computed, onMounted, watch } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import { defaultApiUrl } from '../apiKeys.js'
+import {
+  isAiModalOpen,
+  parsedBlocks,
+  targetLang,
+  glossary,
+  gameContext,
+  charMap,
+  showMsg,
+  editorDirty,
+  editorResizeTick,
+} from '../store.js'
+import { getBlockStatus } from '../actions.js'
+import { stripLeadingPrefix } from '../diagnostics.js'
+import { t } from '../locales.js'
+import Icon from './Icon.vue'
 
 const DEFAULT_SYSTEM = `You are a professional translator for visual novels. Translate each line into {target_lang}.
 
@@ -178,400 +314,475 @@ RULES:
 - The [Speaker] prefix before each line is context only — NEVER include it in your translation.
 - Preserve the original tone and meaning.
 
-{glossary}`;
+{glossary}`
 
-const aiTab = ref('ollama');
-const aiStart = ref(1);
-const aiEnd = ref(30);
-const aiInput = ref('');
-const showPromptSettings = ref(false);
-const onlyUntranslated = ref(false);
+const aiTab = ref('ollama')
+const aiStart = ref(1)
+const aiEnd = ref(30)
+const aiInput = ref('')
+const showPromptSettings = ref(false)
+const onlyUntranslated = ref(false)
 
-const _batchStore = { ids: [] };
+const _batchStore = { ids: [] }
 
-const ollamaUrl = ref(localStorage.getItem('renforge_ollama_url') || 'http://localhost:11434');
-const ollamaModel = ref(localStorage.getItem('renforge_ollama_model') || 'llama3');
-const ollamaTemp = ref(parseFloat(localStorage.getItem('renforge_ollama_temp')) || 0.3);
-const ollamaSystem = ref(localStorage.getItem('renforge_ollama_system') || DEFAULT_SYSTEM);
-const includeSpeaker = ref(localStorage.getItem('renforge_ai_include_speaker') !== 'false');
-const isOllamaTranslating = ref(false);
+const ollamaUrl = ref(localStorage.getItem('renforge_ollama_url') || 'http://localhost:11434')
+const ollamaModel = ref(localStorage.getItem('renforge_ollama_model') || 'llama3')
+const ollamaTemp = ref(parseFloat(localStorage.getItem('renforge_ollama_temp')) || 0.3)
+const ollamaSystem = ref(localStorage.getItem('renforge_ollama_system') || DEFAULT_SYSTEM)
+const includeSpeaker = ref(localStorage.getItem('renforge_ai_include_speaker') !== 'false')
+const isOllamaTranslating = ref(false)
 // Размер чанка для автоматического перевода (Ollama/API): большие диапазоны бьём на
 // порции, иначе упираемся в лимит контекста/таймаут и ломаем разбор нумерованного списка.
-const chunkSize = ref(parseInt(localStorage.getItem('renforge_ai_chunk')) || 25);
+const chunkSize = ref(parseInt(localStorage.getItem('renforge_ai_chunk')) || 25)
 
 // Облачный OpenAI-совместимый API
-const apiUrl = ref(localStorage.getItem('renforge_api_url') || defaultApiUrl);
-const apiKey = ref('');
-const hasKey = ref(false);
-const savingKey = ref(false);
-watch([apiUrl, aiTab], ([url, tab], previous, onCleanup) => {
-    if (url !== previous?.[0]) apiKey.value = '';
-    hasKey.value = false;
-    if (tab !== 'api') return;
-    let active = true;
+const apiUrl = ref(localStorage.getItem('renforge_api_url') || defaultApiUrl)
+const apiKey = ref('')
+const hasKey = ref(false)
+const savingKey = ref(false)
+watch(
+  [apiUrl, aiTab],
+  ([url, tab], previous, onCleanup) => {
+    if (url !== previous?.[0]) apiKey.value = ''
+    hasKey.value = false
+    if (tab !== 'api') return
+    let active = true
     const timer = setTimeout(async () => {
-        try {
-            const saved = await invoke('has_api_key', { baseUrl: url.trim() });
-            if (active && !savingKey.value) hasKey.value = saved;
-        } catch { /* The URL may still be incomplete. */ }
-    }, 180);
-    onCleanup(() => { active = false; clearTimeout(timer); });
-}, { flush: 'sync' });
+      try {
+        const saved = await invoke('has_api_key', { baseUrl: url.trim() })
+        if (active && !savingKey.value) hasKey.value = saved
+      } catch {
+        /* The URL may still be incomplete. */
+      }
+    }, 180)
+    onCleanup(() => {
+      active = false
+      clearTimeout(timer)
+    })
+  },
+  { flush: 'sync' },
+)
 
 async function saveKey(remove = false) {
-    if (savingKey.value) return false;
-    if (!remove && !apiKey.value.trim()) return true;
-    const baseUrl = apiUrl.value.trim();
-    savingKey.value = true;
-    try {
-        await invoke('set_api_key', { baseUrl, key: remove ? '' : apiKey.value });
-        if (baseUrl !== apiUrl.value.trim()) return false;
-        apiKey.value = '';
-        hasKey.value = !remove;
-        return true;
-    } catch {
-        showMsg('error', t('ai_key_storage_error'));
-        return false;
-    } finally {
-        savingKey.value = false;
-    }
+  if (savingKey.value) return false
+  if (!remove && !apiKey.value.trim()) return true
+  const baseUrl = apiUrl.value.trim()
+  savingKey.value = true
+  try {
+    await invoke('set_api_key', { baseUrl, key: remove ? '' : apiKey.value })
+    if (baseUrl !== apiUrl.value.trim()) return false
+    apiKey.value = ''
+    hasKey.value = !remove
+    return true
+  } catch {
+    showMsg('error', t('ai_key_storage_error'))
+    return false
+  } finally {
+    savingKey.value = false
+  }
 }
-const apiModel = ref(localStorage.getItem('renforge_api_model') || 'gpt-4o-mini');
-const previousApiTemp = Number.parseFloat(localStorage.getItem('renforge_api_temp'));
-const defaultApiTemp = Number.isFinite(previousApiTemp) ? Math.min(2, Math.max(0, previousApiTemp)) : 0.3;
-const apiTemp = ref(defaultApiTemp);
-const apiEffort = ref('');
-const apiCapabilities = ref(null);
-const apiCapabilitiesLoading = ref(false);
-const apiCapabilitiesUnavailable = ref(false);
-const apiSettingsKey = computed(() => 'renforge_api_model_settings:' + JSON.stringify([
-    apiUrl.value.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, ''),
-    apiModel.value.trim(),
-]));
+const apiModel = ref(localStorage.getItem('renforge_api_model') || 'gpt-4o-mini')
+const previousApiTemp = Number.parseFloat(localStorage.getItem('renforge_api_temp'))
+const defaultApiTemp = Number.isFinite(previousApiTemp)
+  ? Math.min(2, Math.max(0, previousApiTemp))
+  : 0.3
+const apiTemp = ref(defaultApiTemp)
+const apiEffort = ref('')
+const apiCapabilities = ref(null)
+const apiCapabilitiesLoading = ref(false)
+const apiCapabilitiesUnavailable = ref(false)
+const apiSettingsKey = computed(
+  () =>
+    'renforge_api_model_settings:' +
+    JSON.stringify([
+      apiUrl.value
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/\/chat\/completions$/, ''),
+      apiModel.value.trim(),
+    ]),
+)
 
 function loadApiModelSettings() {
-    apiTemp.value = defaultApiTemp;
-    apiEffort.value = '';
-    try {
-        const settings = JSON.parse(localStorage.getItem(apiSettingsKey.value) || '{}');
-        if (Number.isFinite(settings?.temperature)) apiTemp.value = Math.min(2, Math.max(0, settings.temperature));
-        if (typeof settings?.effort === 'string') apiEffort.value = settings.effort;
-    } catch {
-        // A damaged preference falls back to provider defaults for effort.
-    }
+  apiTemp.value = defaultApiTemp
+  apiEffort.value = ''
+  try {
+    const settings = JSON.parse(localStorage.getItem(apiSettingsKey.value) || '{}')
+    if (Number.isFinite(settings?.temperature))
+      apiTemp.value = Math.min(2, Math.max(0, settings.temperature))
+    if (typeof settings?.effort === 'string') apiEffort.value = settings.effort
+  } catch {
+    // A damaged preference falls back to provider defaults for effort.
+  }
 }
 
 function saveApiModelSettings() {
-    localStorage.setItem(apiSettingsKey.value, JSON.stringify({ temperature: apiTemp.value, effort: apiEffort.value }));
+  localStorage.setItem(
+    apiSettingsKey.value,
+    JSON.stringify({ temperature: apiTemp.value, effort: apiEffort.value }),
+  )
 }
-watch(apiSettingsKey, loadApiModelSettings, { immediate: true, flush: 'sync' });
+watch(apiSettingsKey, loadApiModelSettings, { immediate: true, flush: 'sync' })
 
-const apiEffortLevels = computed(() => apiCapabilities.value?.effortLevels || []);
+const apiEffortLevels = computed(() => apiCapabilities.value?.effortLevels || [])
 const selectedApiEffort = computed({
-    get: () => apiEffortLevels.value.includes(apiEffort.value) ? apiEffort.value : '',
-    set: value => {
-        apiEffort.value = value;
-        saveApiModelSettings();
-    },
-});
+  get: () => (apiEffortLevels.value.includes(apiEffort.value) ? apiEffort.value : ''),
+  set: (value) => {
+    apiEffort.value = value
+    saveApiModelSettings()
+  },
+})
 const apiDefaultEffortLabel = computed(() => {
-    const level = apiCapabilities.value?.defaultEffort;
-    return level ? `${t('ai_api_default')} (${level})` : t('ai_api_default');
-});
+  const level = apiCapabilities.value?.defaultEffort
+  return level ? `${t('ai_api_default')} (${level})` : t('ai_api_default')
+})
 const apiTemperatureAvailable = computed(() => {
-    const capabilities = apiCapabilities.value;
-    return capabilities?.temperatureMax != null && (!capabilities.temperatureWithoutReasoning
-        || (selectedApiEffort.value || capabilities.defaultEffort) === 'none');
-});
-const apiTemperatureValue = computed(() => Math.min(apiTemp.value, apiCapabilities.value?.temperatureMax ?? 2));
-let apiLookupVersion = 0;
+  const capabilities = apiCapabilities.value
+  return (
+    capabilities?.temperatureMax != null &&
+    (!capabilities.temperatureWithoutReasoning ||
+      (selectedApiEffort.value || capabilities.defaultEffort) === 'none')
+  )
+})
+const apiTemperatureValue = computed(() =>
+  Math.min(apiTemp.value, apiCapabilities.value?.temperatureMax ?? 2),
+)
+let apiLookupVersion = 0
 
 async function loadApiCapabilities(authenticate = false) {
-    if (authenticate && !(await saveKey())) return;
-    const version = ++apiLookupVersion;
-    apiCapabilitiesLoading.value = true;
-    apiCapabilitiesUnavailable.value = false;
-    try {
-        const capabilities = await invoke('llm_api_capabilities', {
-            baseUrl: apiUrl.value.trim(),
-            model: apiModel.value.trim(),
-            authenticate,
-        });
-        if (version !== apiLookupVersion) return;
-        apiCapabilities.value = capabilities;
-        apiCapabilitiesUnavailable.value = !capabilities;
-    } catch {
-        if (version === apiLookupVersion) apiCapabilitiesUnavailable.value = true;
-    } finally {
-        if (version === apiLookupVersion) apiCapabilitiesLoading.value = false;
-    }
+  if (authenticate && !(await saveKey())) return
+  const version = ++apiLookupVersion
+  apiCapabilitiesLoading.value = true
+  apiCapabilitiesUnavailable.value = false
+  try {
+    const capabilities = await invoke('llm_api_capabilities', {
+      baseUrl: apiUrl.value.trim(),
+      model: apiModel.value.trim(),
+      authenticate,
+    })
+    if (version !== apiLookupVersion) return
+    apiCapabilities.value = capabilities
+    apiCapabilitiesUnavailable.value = !capabilities
+  } catch {
+    if (version === apiLookupVersion) apiCapabilitiesUnavailable.value = true
+  } finally {
+    if (version === apiLookupVersion) apiCapabilitiesLoading.value = false
+  }
 }
 
-watch([aiTab, apiUrl, apiModel], ([tab, url, model], _, onCleanup) => {
-    apiLookupVersion++;
-    apiCapabilities.value = null;
-    apiCapabilitiesLoading.value = false;
-    apiCapabilitiesUnavailable.value = false;
-    if (tab !== 'api' || !url.trim() || !model.trim()) return;
-    apiCapabilitiesLoading.value = true;
-    const timer = setTimeout(loadApiCapabilities, 250);
-    onCleanup(() => clearTimeout(timer));
-}, { flush: 'sync' });
-const isApiTranslating = ref(false);
+watch(
+  [aiTab, apiUrl, apiModel],
+  ([tab, url, model], _, onCleanup) => {
+    apiLookupVersion++
+    apiCapabilities.value = null
+    apiCapabilitiesLoading.value = false
+    apiCapabilitiesUnavailable.value = false
+    if (tab !== 'api' || !url.trim() || !model.trim()) return
+    apiCapabilitiesLoading.value = true
+    const timer = setTimeout(loadApiCapabilities, 250)
+    onCleanup(() => clearTimeout(timer))
+  },
+  { flush: 'sync' },
+)
+const isApiTranslating = ref(false)
 // Флаг отмены чанкового перевода: проверяется между порциями (текущая порция дорабатывается).
-const aiCancel = ref(false);
-function cancelAi() { aiCancel.value = true; }
+const aiCancel = ref(false)
+function cancelAi() {
+  aiCancel.value = true
+}
 
 onMounted(() => {
-    aiEnd.value = Math.min(30, parsedBlocks.value.length);
-});
+  aiEnd.value = Math.min(30, parsedBlocks.value.length)
+})
 
 // --- Пресеты диапазона ---
-function presetAll() { aiStart.value = 1; aiEnd.value = parsedBlocks.value.length; onlyUntranslated.value = false; }
-function presetFirst30() { aiStart.value = 1; aiEnd.value = Math.min(30, parsedBlocks.value.length); onlyUntranslated.value = false; }
-function presetUntranslated() { aiStart.value = 1; aiEnd.value = parsedBlocks.value.length; onlyUntranslated.value = true; }
+function presetAll() {
+  aiStart.value = 1
+  aiEnd.value = parsedBlocks.value.length
+  onlyUntranslated.value = false
+}
+function presetFirst30() {
+  aiStart.value = 1
+  aiEnd.value = Math.min(30, parsedBlocks.value.length)
+  onlyUntranslated.value = false
+}
+function presetUntranslated() {
+  aiStart.value = 1
+  aiEnd.value = parsedBlocks.value.length
+  onlyUntranslated.value = true
+}
 
 const selectedCount = computed(() => {
-    let s = parseInt(aiStart.value) - 1, e = parseInt(aiEnd.value);
-    const len = parsedBlocks.value.length;
-    if (s < 0) s = 0; if (e > len) e = len; if (s >= e) return 0;
-    let b = parsedBlocks.value.slice(s, e);
-    if (onlyUntranslated.value) b = b.filter(x => getBlockStatus(x) !== 'translated');
-    return b.length;
-});
+  let s = parseInt(aiStart.value) - 1,
+    e = parseInt(aiEnd.value)
+  const len = parsedBlocks.value.length
+  if (s < 0) s = 0
+  if (e > len) e = len
+  if (s >= e) return 0
+  let b = parsedBlocks.value.slice(s, e)
+  if (onlyUntranslated.value) b = b.filter((x) => getBlockStatus(x) !== 'translated')
+  return b.length
+})
 
 function saveAiSettings() {
-    localStorage.setItem('renforge_ollama_system', ollamaSystem.value);
-    localStorage.setItem('renforge_ollama_temp', ollamaTemp.value);
-    localStorage.setItem('renforge_ai_include_speaker', includeSpeaker.value ? 'true' : 'false');
-    localStorage.setItem('renforge_ai_chunk', chunkSize.value);
+  localStorage.setItem('renforge_ollama_system', ollamaSystem.value)
+  localStorage.setItem('renforge_ollama_temp', ollamaTemp.value)
+  localStorage.setItem('renforge_ai_include_speaker', includeSpeaker.value ? 'true' : 'false')
+  localStorage.setItem('renforge_ai_chunk', chunkSize.value)
 }
-function resetPrompt() { ollamaSystem.value = DEFAULT_SYSTEM; saveAiSettings(); }
+function resetPrompt() {
+  ollamaSystem.value = DEFAULT_SYSTEM
+  saveAiSettings()
+}
 
 function updateStats() {
-    // Перевод применён в память, но ещё не сохранён в БД — помечаем как «не сохранено».
-    // fileStats (прогресс на дашборде) двигается только при сохранении/обновлении из БД.
-    editorDirty.value = true;
+  // Перевод применён в память, но ещё не сохранён в БД — помечаем как «не сохранено».
+  // fileStats (прогресс на дашборде) двигается только при сохранении/обновлении из БД.
+  editorDirty.value = true
 }
 
 function speakerOf(block) {
-    let charInfo = block.who || 'Narrator';
-    if (charInfo && charMap.value[charInfo]) charInfo = charMap.value[charInfo];
-    if (!charInfo || charInfo === 'None') charInfo = 'Narrator';
-    return charInfo;
+  let charInfo = block.who || 'Narrator'
+  if (charInfo && charMap.value[charInfo]) charInfo = charMap.value[charInfo]
+  if (!charInfo || charInfo === 'None') charInfo = 'Narrator'
+  return charInfo
 }
 
 function buildBatch() {
-    let s = parseInt(aiStart.value) - 1, e = parseInt(aiEnd.value);
-    const len = parsedBlocks.value.length;
-    if (s < 0) s = 0; if (e > len) e = len; if (s >= e) return null;
-    let batch = parsedBlocks.value.slice(s, e);
-    if (onlyUntranslated.value) batch = batch.filter(x => getBlockStatus(x) !== 'translated');
-    if (!batch.length) return null;
-    _batchStore.ids = batch.map(b => b.id);
+  let s = parseInt(aiStart.value) - 1,
+    e = parseInt(aiEnd.value)
+  const len = parsedBlocks.value.length
+  if (s < 0) s = 0
+  if (e > len) e = len
+  if (s >= e) return null
+  let batch = parsedBlocks.value.slice(s, e)
+  if (onlyUntranslated.value) batch = batch.filter((x) => getBlockStatus(x) !== 'translated')
+  if (!batch.length) return null
+  _batchStore.ids = batch.map((b) => b.id)
 
-    let linesText = '';
-    batch.forEach((b, i) => {
-        if (includeSpeaker.value) linesText += `${i + 1}. [${speakerOf(b)}]: ${b.original}\n`;
-        else linesText += `${i + 1}. ${b.original}\n`;
-    });
-    return { batch, linesText };
+  let linesText = ''
+  batch.forEach((b, i) => {
+    if (includeSpeaker.value) linesText += `${i + 1}. [${speakerOf(b)}]: ${b.original}\n`
+    else linesText += `${i + 1}. ${b.original}\n`
+  })
+  return { batch, linesText }
 }
 
 // Блоки текущего выбора (диапазон + фильтр «только непереведённые») — без сборки текста.
 function getSelectedBlocks() {
-    let s = parseInt(aiStart.value) - 1, e = parseInt(aiEnd.value);
-    const len = parsedBlocks.value.length;
-    if (s < 0) s = 0; if (e > len) e = len; if (s >= e) return [];
-    let batch = parsedBlocks.value.slice(s, e);
-    if (onlyUntranslated.value) batch = batch.filter(x => getBlockStatus(x) !== 'translated');
-    return batch;
+  let s = parseInt(aiStart.value) - 1,
+    e = parseInt(aiEnd.value)
+  const len = parsedBlocks.value.length
+  if (s < 0) s = 0
+  if (e > len) e = len
+  if (s >= e) return []
+  let batch = parsedBlocks.value.slice(s, e)
+  if (onlyUntranslated.value) batch = batch.filter((x) => getBlockStatus(x) !== 'translated')
+  return batch
 }
 
 // Текст нумерованного списка для произвольного набора блоков (нумерация с 1 внутри чанка).
 function buildLinesFor(chunk) {
-    let linesText = '';
-    chunk.forEach((b, i) => {
-        if (includeSpeaker.value) linesText += `${i + 1}. [${speakerOf(b)}]: ${b.original}\n`;
-        else linesText += `${i + 1}. ${b.original}\n`;
-    });
-    return linesText;
+  let linesText = ''
+  chunk.forEach((b, i) => {
+    if (includeSpeaker.value) linesText += `${i + 1}. [${speakerOf(b)}]: ${b.original}\n`
+    else linesText += `${i + 1}. ${b.original}\n`
+  })
+  return linesText
 }
 
 // Автоматический перевод порциями. sendFn(system, userPrompt) -> текст ответа модели.
 // Большие диапазоны бьём на чанки (chunkSize), чтобы не упираться в контекст/таймаут и
 // чтобы разбор нумерованного списка не разваливался. Частичный результат сохраняется.
 async function runChunked(sendFn, busyRef) {
-    const blocks = getSelectedBlocks();
-    if (!blocks.length) { showMsg('error', 'Invalid interval!'); return; }
-    const size = Math.max(1, parseInt(chunkSize.value) || 25);
-    const chunks = [];
-    for (let i = 0; i < blocks.length; i += size) chunks.push(blocks.slice(i, i + size));
+  const blocks = getSelectedBlocks()
+  if (!blocks.length) {
+    showMsg('error', 'Invalid interval!')
+    return
+  }
+  const size = Math.max(1, parseInt(chunkSize.value) || 25)
+  const chunks = []
+  for (let i = 0; i < blocks.length; i += size) chunks.push(blocks.slice(i, i + size))
 
-    busyRef.value = true;
-    aiCancel.value = false;
-    let total = 0;
-    let missing = 0;
-    let cancelled = false;
-    try {
-        for (let ci = 0; ci < chunks.length; ci++) {
-            if (aiCancel.value) { cancelled = true; break; }
-            const chunk = chunks[ci];
-            _batchStore.ids = chunk.map(b => b.id);
-            const system = buildSystem(chunk.length);
-            const userPrompt = `Translate the following numbered lines. Output ONLY the numbered translations.\n\nLINES TO TRANSLATE:\n${buildLinesFor(chunk)}`;
-            if (chunks.length > 1) showMsg('success', `${t('ai_chunk')} ${ci + 1}/${chunks.length}...`, 0);
-            const resp = await sendFn(system, userPrompt);
-            const applied = parseAiResponseAndApply(resp);
-            total += applied;
-            // Контроль выравнивания: модель должна вернуть РОВНО столько строк, сколько в чанке.
-            // Недобор = пропуск/перенумерация ответа -> часть строк могла лечь не туда.
-            if (applied < chunk.length) missing += (chunk.length - applied);
-        }
-        editorResizeTick.value++;
-        updateStats();
-        if (cancelled) {
-            showMsg('success', `${t('ai_cancelled')} ${t('msg_ai_applied')} ${total}`, 8000);
-        } else if (missing > 0) {
-            // Не тихо: предупреждаем, что часть строк не переведена/возможен сдвиг — проверить.
-            showMsg('error', `${t('msg_ai_applied')} ${total}. ${t('ai_mismatch_warn').replace('{n}', missing)}`, 15000);
-        } else {
-            showMsg('success', `${t('msg_ai_applied')} ${total}`);
-        }
-        if (!cancelled) isAiModalOpen.value = false;
-    } catch (e) {
-        editorResizeTick.value++;
-        if (total > 0) updateStats();
-        const tail = total > 0 ? ` (${t('ai_applied_before_fail')} ${total})` : '';
-        showMsg('error', (e?.message || e) + tail, 15000);
-    } finally {
-        busyRef.value = false;
-        aiCancel.value = false;
+  busyRef.value = true
+  aiCancel.value = false
+  let total = 0
+  let missing = 0
+  let cancelled = false
+  try {
+    for (let ci = 0; ci < chunks.length; ci++) {
+      if (aiCancel.value) {
+        cancelled = true
+        break
+      }
+      const chunk = chunks[ci]
+      _batchStore.ids = chunk.map((b) => b.id)
+      const system = buildSystem(chunk.length)
+      const userPrompt = `Translate the following numbered lines. Output ONLY the numbered translations.\n\nLINES TO TRANSLATE:\n${buildLinesFor(chunk)}`
+      if (chunks.length > 1) showMsg('success', `${t('ai_chunk')} ${ci + 1}/${chunks.length}...`, 0)
+      const resp = await sendFn(system, userPrompt)
+      const applied = parseAiResponseAndApply(resp)
+      total += applied
+      // Контроль выравнивания: модель должна вернуть РОВНО столько строк, сколько в чанке.
+      // Недобор = пропуск/перенумерация ответа -> часть строк могла лечь не туда.
+      if (applied < chunk.length) missing += chunk.length - applied
     }
+    editorResizeTick.value++
+    updateStats()
+    if (cancelled) {
+      showMsg('success', `${t('ai_cancelled')} ${t('msg_ai_applied')} ${total}`, 8000)
+    } else if (missing > 0) {
+      // Не тихо: предупреждаем, что часть строк не переведена/возможен сдвиг — проверить.
+      showMsg(
+        'error',
+        `${t('msg_ai_applied')} ${total}. ${t('ai_mismatch_warn').replace('{n}', missing)}`,
+        15000,
+      )
+    } else {
+      showMsg('success', `${t('msg_ai_applied')} ${total}`)
+    }
+    if (!cancelled) isAiModalOpen.value = false
+  } catch (e) {
+    editorResizeTick.value++
+    if (total > 0) updateStats()
+    const tail = total > 0 ? ` (${t('ai_applied_before_fail')} ${total})` : ''
+    showMsg('error', (e?.message || e) + tail, 15000)
+  } finally {
+    busyRef.value = false
+    aiCancel.value = false
+  }
 }
 
 function buildSystem(count) {
-    let g = '';
-    if (glossary.value.length > 0) {
-        g = 'GLOSSARY (use these exact terms):\n';
-        glossary.value.forEach(term => { g += `  ${term.original} → ${term.translation}\n`; });
-    }
-    const system = (ollamaSystem.value || DEFAULT_SYSTEM)
-        .split('{target_lang}').join(targetLang.value)
-        .split('{count}').join(String(count))
-        .split('{glossary}').join(g);
-    const context = gameContext.value;
-    return context.trim() ? `${system}\n\nGAME CONTEXT (use this when translating):\n${context}` : system;
+  let g = ''
+  if (glossary.value.length > 0) {
+    g = 'GLOSSARY (use these exact terms):\n'
+    glossary.value.forEach((term) => {
+      g += `  ${term.original} → ${term.translation}\n`
+    })
+  }
+  const system = (ollamaSystem.value || DEFAULT_SYSTEM)
+    .split('{target_lang}')
+    .join(targetLang.value)
+    .split('{count}')
+    .join(String(count))
+    .split('{glossary}')
+    .join(g)
+  const context = gameContext.value
+  return context.trim()
+    ? `${system}\n\nGAME CONTEXT (use this when translating):\n${context}`
+    : system
 }
 
 // Ручной режим: копирует системный промпт + нумерованный список выбранных строк в буфер.
 async function prepareAiBatch() {
-    const built = buildBatch();
-    if (!built) { showMsg('error', 'Invalid interval!'); return; }
-    const system = buildSystem(built.batch.length);
-    const combined = `${system}\n\nLINES TO TRANSLATE:\n${built.linesText}`;
-    try {
-        await navigator.clipboard.writeText(combined);
-        showMsg('success', t('msg_copy_success'));
-    } catch (e) { showMsg('error', t('msg_copy_err')); }
+  const built = buildBatch()
+  if (!built) {
+    showMsg('error', 'Invalid interval!')
+    return
+  }
+  const system = buildSystem(built.batch.length)
+  const combined = `${system}\n\nLINES TO TRANSLATE:\n${built.linesText}`
+  try {
+    await navigator.clipboard.writeText(combined)
+    showMsg('success', t('msg_copy_success'))
+  } catch (e) {
+    showMsg('error', t('msg_copy_err'))
+  }
 }
 
 function parseAiResponseAndApply(text) {
-    const batchIds = _batchStore.ids;
-    if (!batchIds.length) return 0;
+  const batchIds = _batchStore.ids
+  if (!batchIds.length) return 0
 
-    const entries = [];
-    const numPattern = /^\s*#?(\d+)[\.\)\:]\s*/;
-    const lines = text.split('\n');
+  const entries = []
+  const numPattern = /^\s*#?(\d+)[.):]\s*/
+  const lines = text.split('\n')
 
-    let currentNum = -1, currentText = '', foundStart = false;
-    for (const line of lines) {
-        const match = line.match(numPattern);
-        if (match) {
-            const num = parseInt(match[1]);
-            if (!foundStart && num === 1) {
-                foundStart = true; currentNum = 1;
-                currentText = line.replace(numPattern, '').trim();
-            } else if (foundStart && num === currentNum + 1) {
-                if (currentText) entries.push(currentText.replace(/^["'`]|["'`]$/g, '').trim());
-                currentNum = num;
-                currentText = line.replace(numPattern, '').trim();
-            } else if (foundStart) {
-                currentText += '\n' + line.trim();
-            }
-        } else if (foundStart && line.trim()) {
-            currentText += '\n' + line.trim();
-        }
+  let currentNum = -1,
+    currentText = '',
+    foundStart = false
+  for (const line of lines) {
+    const match = line.match(numPattern)
+    if (match) {
+      const num = parseInt(match[1])
+      if (!foundStart && num === 1) {
+        foundStart = true
+        currentNum = 1
+        currentText = line.replace(numPattern, '').trim()
+      } else if (foundStart && num === currentNum + 1) {
+        if (currentText) entries.push(currentText.replace(/^["'`]|["'`]$/g, '').trim())
+        currentNum = num
+        currentText = line.replace(numPattern, '').trim()
+      } else if (foundStart) {
+        currentText += '\n' + line.trim()
+      }
+    } else if (foundStart && line.trim()) {
+      currentText += '\n' + line.trim()
     }
-    if (currentText) entries.push(currentText.replace(/^["'`]|["'`]$/g, '').trim());
+  }
+  if (currentText) entries.push(currentText.replace(/^["'`]|["'`]$/g, '').trim())
 
-    let appliedCount = 0;
-    batchIds.forEach((id, index) => {
-        if (entries[index]) {
-            const block = parsedBlocks.value.find(b => b.id === id);
-            if (block) {
-                // Авто-зачистка прилипшего ведущего префикса-эхо ([ENGINE]: / [name]:) —
-                // срезаем только если такой интерполяции нет в оригинале.
-                const raw = entries[index];
-                const stripped = stripLeadingPrefix(raw, block.original);
-                block.translation = stripped != null ? stripped : raw;
-                appliedCount++;
-            }
-        }
-    });
-    return appliedCount;
+  let appliedCount = 0
+  batchIds.forEach((id, index) => {
+    if (entries[index]) {
+      const block = parsedBlocks.value.find((b) => b.id === id)
+      if (block) {
+        // Авто-зачистка прилипшего ведущего префикса-эхо ([ENGINE]: / [name]:) —
+        // срезаем только если такой интерполяции нет в оригинале.
+        const raw = entries[index]
+        const stripped = stripLeadingPrefix(raw, block.original)
+        block.translation = stripped != null ? stripped : raw
+        appliedCount++
+      }
+    }
+  })
+  return appliedCount
 }
 
 function importAiBatch() {
-    const applied = parseAiResponseAndApply(aiInput.value);
-    editorResizeTick.value++;
-    showMsg('success', `${t('msg_ai_applied')} ${applied}`);
-    updateStats();
-    isAiModalOpen.value = false;
+  const applied = parseAiResponseAndApply(aiInput.value)
+  editorResizeTick.value++
+  showMsg('success', `${t('msg_ai_applied')} ${applied}`)
+  updateStats()
+  isAiModalOpen.value = false
 }
 
 function saveApiSettings() {
-    localStorage.setItem('renforge_api_url', apiUrl.value);
-    localStorage.setItem('renforge_api_model', apiModel.value);
+  localStorage.setItem('renforge_api_url', apiUrl.value)
+  localStorage.setItem('renforge_api_model', apiModel.value)
 }
 
 async function runApiLLM() {
-    if (!(await saveKey())) return;
-    saveApiSettings();
-    const settings = {
-        baseUrl: apiUrl.value.trim(),
-        model: apiModel.value.trim(),
-        temperature: apiTemperatureAvailable.value ? apiTemperatureValue.value : null,
-        reasoningEffort: selectedApiEffort.value || null,
-    };
-    await runChunked(async (system, userPrompt) => {
-        return await invoke('llm_chat_request', {
-            ...settings,
-            system,
-            user: userPrompt,
-        });
-    }, isApiTranslating);
+  if (!(await saveKey())) return
+  saveApiSettings()
+  const settings = {
+    baseUrl: apiUrl.value.trim(),
+    model: apiModel.value.trim(),
+    temperature: apiTemperatureAvailable.value ? apiTemperatureValue.value : null,
+    reasoningEffort: selectedApiEffort.value || null,
+  }
+  await runChunked(async (system, userPrompt) => {
+    return await invoke('llm_chat_request', {
+      ...settings,
+      system,
+      user: userPrompt,
+    })
+  }, isApiTranslating)
 }
 
 async function runLocalLLM() {
-    localStorage.setItem('renforge_ollama_url', ollamaUrl.value);
-    localStorage.setItem('renforge_ollama_model', ollamaModel.value);
-    saveAiSettings();
-    await runChunked(async (system, userPrompt) => {
-        const res = await fetch(`${ollamaUrl.value}/api/generate`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                model: ollamaModel.value,
-                system,
-                prompt: userPrompt,
-                stream: false,
-                options: { num_predict: -1, num_ctx: 8192, temperature: parseFloat(ollamaTemp.value) || 0 }
-            })
-        });
-        if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
-        const data = await res.json();
-        return data.response;
-    }, isOllamaTranslating);
+  localStorage.setItem('renforge_ollama_url', ollamaUrl.value)
+  localStorage.setItem('renforge_ollama_model', ollamaModel.value)
+  saveAiSettings()
+  await runChunked(async (system, userPrompt) => {
+    return invoke('ollama_generate', {
+      baseUrl: ollamaUrl.value,
+      model: ollamaModel.value,
+      system,
+      prompt: userPrompt,
+      temperature: parseFloat(ollamaTemp.value) || 0,
+    })
+  }, isOllamaTranslating)
 }
-
 </script>

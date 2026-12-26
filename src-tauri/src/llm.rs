@@ -276,6 +276,51 @@ fn chat_body(
     body
 }
 
+fn ollama_url(base: &str) -> Result<Url, String> {
+    let mut url = Url::parse(base.trim()).map_err(|_| "Invalid Ollama URL")?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("Invalid Ollama URL".into());
+    }
+    let path = url.path().trim_end_matches('/');
+    url.set_path(&format!("{path}/api/generate"));
+    Ok(url)
+}
+
+#[tauri::command]
+pub(crate) async fn ollama_generate(
+    base_url: String,
+    model: String,
+    system: String,
+    prompt: String,
+    temperature: f64,
+) -> Result<String, String> {
+    let url = ollama_url(&base_url)?;
+    let response = Client::builder()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(|e| e.to_string())?
+        .post(url)
+        .json(&json!({
+            "model": model, "system": system, "prompt": prompt, "stream": false,
+            "options": { "num_predict": -1, "num_ctx": 8192, "temperature": temperature }
+        }))
+        .send()
+        .await
+        .map_err(|e| e.without_url().to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("Ollama HTTP {}", response.status()));
+    }
+    let data: Value = response.json().await.map_err(|e| e.without_url().to_string())?;
+    data["response"].as_str().map(str::to_owned).ok_or_else(|| "Invalid Ollama response".into())
+}
+
 #[tauri::command]
 pub(crate) async fn llm_chat_request(
     base_url: String,
@@ -330,6 +375,17 @@ pub(crate) async fn llm_chat_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ollama_endpoint_preserves_server_and_path() {
+        for base in ["http://localhost:11434", "https://example.org/ollama"] {
+            let url = ollama_url(&format!("{base}/")).unwrap();
+            assert_eq!(url.as_str(), format!("{base}/api/generate"));
+        }
+        for invalid in ["file:///tmp", "http://user:pass@localhost", "http://localhost/?q=1"] {
+            assert!(ollama_url(invalid).is_err());
+        }
+    }
 
     #[test]
     fn openai_temperature_follows_effective_effort() {

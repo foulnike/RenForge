@@ -7,6 +7,11 @@
   "license": "GPL-3.0",
   "type": "module",
   "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "third-party": "node scripts/third-party.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -22,8 +27,15 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tauri-apps/cli": "^2",
     "@vitejs/plugin-vue": "^6.1.2",
-    "vite": "^8.4.6"
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6",
+    "vue-eslint-parser": "^10.5.1"
   }
 }

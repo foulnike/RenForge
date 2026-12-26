@@ -2290,6 +2290,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_text_file, write_text_file, scan_project, run_unrpa, discover_source_languages,
             prepare_writable, export_translation, llm::llm_chat_request, llm::llm_api_capabilities,
+            llm::ollama_generate,
             api_keys::has_api_key, api_keys::set_api_key, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
             generate_translations, apply_renforge_patch, get_project_fonts, open_font_file, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
             get_audio_list, import_localized_audio, delete_localized_audio, extract_and_ingest_project,

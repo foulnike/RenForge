@@ -1,0 +1,530 @@
+# Сторонние компоненты
+
+<!-- Файл создаётся командой npm run third-party. Изменения вносите в scripts/third-party.mjs. -->
+
+RenForge распространяется под [GNU GPL v3.0](../LICENSE). Сторонние компоненты сохраняют свои лицензии.
+
+## Что входит в выпуски
+
+| Платформа | Форматы | Интерфейс (npm) | Нативная часть (Rust) | Вспомогательные программы |
+| --- | --- | ---: | ---: | --- |
+| Windows x64 | MSI, NSIS, Portable ZIP | 30 | 289 | `unrpa.exe`, `rpyc_extractor.exe` |
+
+Установщики и портативный архив содержат одну и ту же программу. В установщики также входит
+[автономный установщик Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Портативная версия использует WebView2 из системы.
+
+Перечень относится к коду в этой ветке. Для конкретного выпуска откройте файл в соответствующем теге.
+Числа в таблице показывают количество уникальных пар «пакет и версия» в деревьях зависимостей.
+
+- **Интерфейс** — зависимости из [package-lock.json](../package-lock.json) без пакетов, нужных только для разработки. Сборщик может исключить неиспользуемый код, например компилятор шаблонов Vue.
+- **Нативная часть** — обычные зависимости приложения из [Cargo.lock](../src-tauri/Cargo.lock) для Windows x64, включая процедурные макросы. Тестовые и сборочные зависимости, а также отдельный CLI исключены.
+
+## Другие компоненты
+
+| Компонент | Назначение | Лицензия или условия |
+| --- | --- | --- |
+| [unrpa 2.3.0](https://github.com/Lattyware/unrpa) | [Распаковка архивов .rpa](../src-tauri/tools/unrpa) | [GPL-3.0](../src-tauri/licenses/GPL-3.0.txt) |
+| [unrpyc](https://github.com/CensoredUsername/unrpyc) | [Декомпиляция .rpyc](../src-tauri/tools/unrpyc) для просмотра исходников в `rpyc_extractor.exe` | [MIT и уведомление BSD-3-Clause для codegen.py](../src-tauri/licenses/unrpyc.LICENSE.txt) |
+| CPython 3.14 | Интерпретатор внутри обеих вспомогательных программ | [Лицензия PSF и сопутствующие уведомления](https://docs.python.org/3.14/license.html) |
+| PyInstaller | Загрузчик вспомогательных программ | [GPL с исключением для собранных приложений](https://pyinstaller.org/en/stable/license.html) |
+| SQLite | Встроенная база данных через `rusqlite` | [Общественное достояние](https://sqlite.org/copyright.html) |
+
+Исходный код [экстрактора RenForge](../src-tauri/tools/extractor) хранится вместе с проектом.
+[Уведомления об авторах и лицензиях unrpa и unrpyc](../src-tauri/licenses/THIRD_PARTY_NOTICES.txt)
+также доступны в приложении через «О программе» → «Открыть папку лицензий».
+
+## MPL-2.0
+
+Исходники пакетов под MPL-2.0 доступны для каждой используемой версии.
+
+| Пакет | Версия | Исходники |
+| --- | --- | --- |
+| cssparser-macros | 0.7.1 | [crates.io](https://crates.io/crates/cssparser-macros/0.7.1) |
+| cssparser | 0.38.0 | [crates.io](https://crates.io/crates/cssparser/0.38.0) |
+| dtoa-short | 0.3.5 | [crates.io](https://crates.io/crates/dtoa-short/0.3.5) |
+| option-ext | 0.2.0 | [crates.io](https://crates.io/crates/option-ext/0.2.0) |
+| selectors | 0.41.0 | [crates.io](https://crates.io/crates/selectors/0.41.0) |
+
+## Состав
+
+Обновить список npm и Rust можно командой `npm run third-party`, проверить без записи — `npm run third-party -- --check`.
+Сведения о вспомогательных программах и установщиках сверяются вручную.
+
+### Интерфейс — 30
+
+#### Apache-2.0 OR MIT (1)
+
+| Пакет | Версия |
+| --- | --- |
+| @tauri-apps/api | 2.13.0 |
+
+#### BSD-2-Clause (1)
+
+| Пакет | Версия |
+| --- | --- |
+| entities | 7.0.1 |
+
+#### BSD-3-Clause (1)
+
+| Пакет | Версия |
+| --- | --- |
+| source-map-js | 1.3.0 |
+
+#### ISC (1)
+
+| Пакет | Версия |
+| --- | --- |
+| picocolors | 1.1.1 |
+
+#### MIT (22)
+
+| Пакет | Версия |
+| --- | --- |
+| @babel/helper-string-parser | 7.29.20 |
+| @babel/helper-validator-identifier | 7.29.20 |
+| @babel/parser | 7.29.21 |
+| @babel/types | 7.29.20 |
+| @jridgewell/sourcemap-codec | 1.6.0 |
+| @tanstack/virtual-core | 3.22.2 |
+| @tanstack/vue-virtual | 3.14.4 |
+| @vue/compiler-core | 3.5.48 |
+| @vue/compiler-dom | 3.5.48 |
+| @vue/compiler-sfc | 3.5.48 |
+| @vue/compiler-ssr | 3.5.48 |
+| @vue/reactivity | 3.5.48 |
+| @vue/runtime-core | 3.5.48 |
+| @vue/runtime-dom | 3.5.48 |
+| @vue/server-renderer | 3.5.48 |
+| @vue/shared | 3.5.48 |
+| csstype | 3.2.4 |
+| estree-walker | 2.0.2 |
+| magic-string | 0.30.21 |
+| nanoid | 3.3.20 |
+| postcss | 8.5.35 |
+| vue | 3.5.48 |
+
+#### MIT OR Apache-2.0 (4)
+
+| Пакет | Версия |
+| --- | --- |
+| @tauri-apps/plugin-dialog | 2.9.0 |
+| @tauri-apps/plugin-opener | 2.7.3 |
+| @tauri-apps/plugin-process | 2.4.0 |
+| @tauri-apps/plugin-updater | 2.14.1 |
+
+### Нативная часть — 289
+
+#### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
+
+| Пакет | Версия |
+| --- | --- |
+| encoding_rs | 0.8.35 |
+
+#### (MIT OR Apache-2.0) AND Unicode-3.0 (1)
+
+| Пакет | Версия |
+| --- | --- |
+| unicode-ident | 1.0.24 |
+
+#### 0BSD OR MIT OR Apache-2.0 (1)
+
+| Пакет | Версия |
+| --- | --- |
+| adler2 | 2.0.1 |
+
+#### Apache-2.0 (2)
+
+| Пакет | Версия |
+| --- | --- |
+| sync_wrapper | 1.0.2 |
+| tao | 0.38.0 |
+
+#### Apache-2.0 / MIT (1)
+
+| Пакет | Версия |
+| --- | --- |
+| fnv | 1.0.7 |
+
+#### Apache-2.0 AND ISC (1)
+
+| Пакет | Версия |
+| --- | --- |
+| ring | 0.17.14 |
+
+#### Apache-2.0 AND MIT (1)
+
+| Пакет | Версия |
+| --- | --- |
+| dpi | 0.1.2 |
+
+#### Apache-2.0 OR BSL-1.0 (1)
+
+| Пакет | Версия |
+| --- | --- |
+| ryu | 1.0.23 |
+
+#### Apache-2.0 OR ISC OR MIT (2)
+
+| Пакет | Версия |
+| --- | --- |
+| hyper-rustls | 0.27.9 |
+| rustls | 0.23.49 |
+
+#### Apache-2.0 OR MIT (30)
+
+| Пакет | Версия |
+| --- | --- |
+| atomic-waker | 1.1.2 |
+| bit-set | 0.11.1 |
+| bit-vec | 0.10.2 |
+| const-oid | 0.10.3 |
+| ctor | 1.0.14 |
+| equivalent | 1.0.2 |
+| fastrand | 2.4.1 |
+| idna_adapter | 1.2.2 |
+| indexmap | 1.9.3 |
+| indexmap | 2.14.0 |
+| muda | 0.22.3 |
+| pin-project-lite | 0.2.17 |
+| rustc-hash | 2.1.2 |
+| tauri-codegen | 2.8.1 |
+| tauri-macros | 2.8.1 |
+| tauri-plugin-dialog | 2.9.0 |
+| tauri-plugin-fs | 2.8.0 |
+| tauri-plugin-opener | 2.7.3 |
+| tauri-plugin-process | 2.4.0 |
+| tauri-plugin-shell | 2.6.0 |
+| tauri-plugin-updater | 2.14.1 |
+| tauri-runtime-wry | 2.14.0 |
+| tauri-runtime | 2.13.1 |
+| tauri-utils | 2.11.1 |
+| tauri | 2.13.1 |
+| utf8_iter | 1.0.4 |
+| uuid | 1.23.1 |
+| window-vibrancy | 0.8.1 |
+| wry | 0.58.2 |
+| zeroize | 1.8.2 |
+
+#### BSD-3-Clause (3)
+
+| Пакет | Версия |
+| --- | --- |
+| alloc-no-stdlib | 3.0.0 |
+| alloc-stdlib | 0.3.0 |
+| subtle | 2.6.1 |
+
+#### BSD-3-Clause AND MIT (1)
+
+| Пакет | Версия |
+| --- | --- |
+| brotli | 9.1.1 |
+
+#### BSD-3-Clause/MIT (1)
+
+| Пакет | Версия |
+| --- | --- |
+| brotli-decompressor | 6.3.1 |
+
+#### CC0-1.0 OR MIT-0 OR Apache-2.0 (1)
+
+| Пакет | Версия |
+| --- | --- |
+| dunce | 1.0.5 |
+
+#### ISC (2)
+
+| Пакет | Версия |
+| --- | --- |
+| rustls-webpki | 0.103.17 |
+| untrusted | 0.9.0 |
+
+#### MIT (59)
+
+| Пакет | Версия |
+| --- | --- |
+| bytes | 1.11.1 |
+| cargo_metadata | 0.23.1 |
+| cfb | 0.14.0 |
+| darling | 0.24.1 |
+| darling_core | 0.24.1 |
+| darling_macro | 0.24.1 |
+| derive_more-impl | 2.1.1 |
+| derive_more | 2.1.1 |
+| dom_query | 0.30.1 |
+| h2 | 0.4.14 |
+| http-body-util | 0.1.3 |
+| http-body | 1.0.1 |
+| http-range | 0.1.5 |
+| hyper-util | 0.1.20 |
+| hyper | 1.9.0 |
+| ico | 0.6.0 |
+| infer | 0.22.0 |
+| libsqlite3-sys | 0.39.1 |
+| minisign-verify | 0.3.0 |
+| mio | 1.2.6 |
+| new_debug_unreachable | 1.0.6 |
+| open | 5.3.4 |
+| os_pipe | 1.2.3 |
+| phf | 0.14.0 |
+| phf_generator | 0.14.0 |
+| phf_macros | 0.14.0 |
+| phf_shared | 0.14.0 |
+| plist | 1.9.0 |
+| precomputed-hash | 0.1.1 |
+| quick-xml | 0.39.2 |
+| rfd | 0.18.0 |
+| rusqlite | 0.41.1 |
+| schannel | 0.1.29 |
+| schemars | 0.8.22 |
+| schemars_derive | 0.8.22 |
+| shared_child | 1.1.1 |
+| simd-adler32 | 0.3.9 |
+| slab | 0.4.12 |
+| strsim | 0.11.1 |
+| synstructure | 0.13.2 |
+| tokio-macros | 2.7.0 |
+| tokio-native-tls | 0.3.1 |
+| tokio-util | 0.7.18 |
+| tokio | 1.55.0 |
+| tower-http | 0.6.8 |
+| tower-layer | 0.3.3 |
+| tower-service | 0.3.3 |
+| tower | 0.5.3 |
+| tracing-core | 0.1.36 |
+| tracing | 0.1.44 |
+| try-lock | 0.2.5 |
+| urlpattern | 0.6.0 |
+| want | 0.3.1 |
+| webview2-com-macros | 0.8.1 |
+| webview2-com-sys | 0.39.1 |
+| webview2-com | 0.39.1 |
+| winnow | 1.0.2 |
+| zip | 9.4.1 |
+| zmij | 1.0.21 |
+
+#### MIT OR Apache-2.0 (140)
+
+| Пакет | Версия |
+| --- | --- |
+| anyhow | 1.0.102 |
+| base64 | 0.22.1 |
+| base64 | 0.23.1 |
+| bitflags | 2.11.1 |
+| block-buffer | 0.12.3 |
+| camino | 1.2.2 |
+| cargo-platform | 0.3.3 |
+| cfg-if | 1.0.4 |
+| cookie | 0.18.4 |
+| cpufeatures | 0.3.2 |
+| crc32fast | 1.5.0 |
+| crossbeam-channel | 0.5.15 |
+| crossbeam-utils | 0.8.21 |
+| crypto-common | 0.2.2 |
+| deranged | 0.5.8 |
+| digest | 0.11.3 |
+| dirs-sys | 0.5.0 |
+| dirs | 7.0.0 |
+| displaydoc | 0.2.5 |
+| dtoa | 1.0.11 |
+| dyn-clone | 1.0.20 |
+| erased-serde | 0.4.10 |
+| fdeflate | 0.3.7 |
+| flate2 | 1.1.9 |
+| form_urlencoded | 1.2.2 |
+| futures-channel | 0.3.32 |
+| futures-core | 0.3.32 |
+| futures-macro | 0.3.32 |
+| futures-sink | 0.3.32 |
+| futures-task | 0.3.32 |
+| futures-util | 0.3.32 |
+| getrandom | 0.2.17 |
+| getrandom | 0.3.4 |
+| getrandom | 0.4.2 |
+| glob | 0.3.3 |
+| hashbrown | 0.12.3 |
+| hashbrown | 0.17.0 |
+| hashlink | 0.12.3 |
+| heck | 0.5.0 |
+| html5ever | 0.40.1 |
+| http | 1.4.0 |
+| httparse | 1.10.1 |
+| hybrid-array | 0.4.16 |
+| idna | 1.1.0 |
+| ipnet | 2.12.0 |
+| iri-string | 0.7.12 |
+| itoa | 1.0.18 |
+| jsonptr | 0.8.2 |
+| keyboard-types | 0.8.3 |
+| keyring | 3.6.3 |
+| libc | 0.2.192 |
+| lock_api | 0.4.14 |
+| log | 0.4.29 |
+| markup5ever | 0.40.0 |
+| mime | 0.3.17 |
+| native-tls | 0.2.18 |
+| num-conv | 0.2.1 |
+| once_cell | 1.21.4 |
+| parking_lot | 0.12.5 |
+| parking_lot_core | 0.9.12 |
+| percent-encoding | 2.3.2 |
+| png | 0.18.1 |
+| powerfmt | 0.2.0 |
+| proc-macro2 | 1.0.106 |
+| quote | 1.0.45 |
+| regex-automata | 0.4.19 |
+| regex-syntax | 0.8.12 |
+| regex | 1.13.2 |
+| reqwest | 0.12.28 |
+| reqwest | 0.13.3 |
+| rustls-pki-types | 1.14.1 |
+| rustls-platform-verifier | 0.7.1 |
+| scopeguard | 1.2.0 |
+| semver | 1.0.28 |
+| serde-untagged | 0.1.9 |
+| serde | 1.0.230 |
+| serde_core | 1.0.230 |
+| serde_derive | 1.0.230 |
+| serde_derive_internals | 0.29.1 |
+| serde_json | 1.0.157 |
+| serde_repr | 0.1.20 |
+| serde_spanned | 1.1.1 |
+| serde_with | 3.25.0 |
+| serde_with_macros | 3.25.0 |
+| serialize-to-javascript-impl | 0.1.2 |
+| serialize-to-javascript | 0.1.2 |
+| servo_arc | 0.5.0 |
+| sha2 | 0.11.3 |
+| smallvec | 1.15.1 |
+| socket2 | 0.6.3 |
+| stable_deref_trait | 1.2.1 |
+| string_cache | 0.11.0 |
+| syn | 2.0.117 |
+| syn | 3.0.10 |
+| tempfile | 3.27.0 |
+| tendril | 0.5.0 |
+| thiserror-impl | 2.0.24 |
+| thiserror | 2.0.24 |
+| time-core | 0.1.8 |
+| time-macros | 0.2.27 |
+| time | 0.3.47 |
+| tokio-rustls | 0.26.4 |
+| toml | 1.1.2+spec-1.1.0 |
+| toml_datetime | 1.1.1+spec-1.1.0 |
+| toml_parser | 1.1.2+spec-1.1.0 |
+| toml_writer | 1.1.1+spec-1.1.0 |
+| ttf-parser | 0.20.0 |
+| typed-path | 0.13.0 |
+| typeid | 1.0.3 |
+| typenum | 1.20.0 |
+| unicode-segmentation | 1.13.2 |
+| url | 2.5.8 |
+| utf-8 | 0.7.6 |
+| web-time | 1.1.0 |
+| web_atoms | 0.3.0 |
+| windows-collections | 0.3.2 |
+| windows-core | 0.62.2 |
+| windows-future | 0.3.2 |
+| windows-implement | 0.60.2 |
+| windows-interface | 0.59.3 |
+| windows-link | 0.101.0 |
+| windows-link | 0.2.1 |
+| windows-numerics | 0.3.1 |
+| windows-registry | 0.6.1 |
+| windows-result | 0.4.1 |
+| windows-strings | 0.5.1 |
+| windows-sys | 0.45.0 |
+| windows-sys | 0.52.0 |
+| windows-sys | 0.59.0 |
+| windows-sys | 0.60.2 |
+| windows-sys | 0.61.2 |
+| windows-targets | 0.42.2 |
+| windows-targets | 0.52.6 |
+| windows-targets | 0.53.5 |
+| windows-threading | 0.2.1 |
+| windows-version | 0.1.7 |
+| windows | 0.62.2 |
+| windows_x86_64_msvc | 0.42.2 |
+| windows_x86_64_msvc | 0.52.6 |
+| windows_x86_64_msvc | 0.53.1 |
+
+#### MIT OR Apache-2.0 OR Zlib (1)
+
+| Пакет | Версия |
+| --- | --- |
+| raw-window-handle | 0.6.2 |
+
+#### MIT OR Zlib OR Apache-2.0 (1)
+
+| Пакет | Версия |
+| --- | --- |
+| miniz_oxide | 0.8.9 |
+
+#### MIT/Apache-2.0 (9)
+
+| Пакет | Версия |
+| --- | --- |
+| fallible-iterator | 0.3.0 |
+| fallible-streaming-iterator | 0.1.9 |
+| fs2 | 0.4.3 |
+| hyper-tls | 0.6.0 |
+| ident_case | 1.0.1 |
+| json-patch | 5.0.0 |
+| serde_urlencoded | 0.7.1 |
+| siphasher | 1.0.2 |
+| winapi | 0.3.9 |
+
+#### MPL-2.0 (5)
+
+| Пакет | Версия |
+| --- | --- |
+| cssparser-macros | 0.7.1 |
+| cssparser | 0.38.0 |
+| dtoa-short | 0.3.5 |
+| option-ext | 0.2.0 |
+| selectors | 0.41.0 |
+
+#### Unicode-3.0 (18)
+
+| Пакет | Версия |
+| --- | --- |
+| icu_collections | 2.2.0 |
+| icu_locale_core | 2.2.0 |
+| icu_normalizer | 2.2.0 |
+| icu_normalizer_data | 2.2.0 |
+| icu_properties | 2.2.0 |
+| icu_properties_data | 2.2.0 |
+| icu_provider | 2.2.0 |
+| litemap | 0.8.2 |
+| potential_utf | 0.1.5 |
+| tinystr | 0.8.3 |
+| writeable | 0.6.3 |
+| yoke-derive | 0.8.2 |
+| yoke | 0.8.2 |
+| zerofrom-derive | 0.1.7 |
+| zerofrom | 0.1.7 |
+| zerotrie | 0.2.4 |
+| zerovec-derive | 0.11.3 |
+| zerovec | 0.11.6 |
+
+#### Unlicense OR MIT (4)
+
+| Пакет | Версия |
+| --- | --- |
+| aho-corasick | 1.1.4 |
+| byteorder | 1.5.0 |
+| memchr | 2.8.0 |
+| winapi-util | 0.1.11 |
+
+#### Unlicense/MIT (2)
+
+| Пакет | Версия |
+| --- | --- |
+| same-file | 1.0.6 |
+| walkdir | 2.5.0 |
+
+#### Zlib (1)
+
+| Пакет | Версия |
+| --- | --- |
+| foldhash | 0.2.0 |

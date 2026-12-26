@@ -13,7 +13,9 @@
         <div class="pc-head">
           <span class="pc-name">
             <template v-if="p.is_legacy">legacy</template>
-            <template v-else>{{ p.source || '?' }} <span class="pc-arrow">→</span> {{ p.target || '?' }}</template>
+            <template v-else
+              >{{ p.source || '?' }} <span class="pc-arrow">→</span> {{ p.target || '?' }}</template
+            >
           </span>
           <span class="pc-status" :class="'st-' + statusKey(p)">{{ statusLabel(p) }}</span>
         </div>
@@ -21,10 +23,16 @@
         <div class="pc-bar"><div class="pc-bar-fill" :style="{ width: pct(p) + '%' }"></div></div>
 
         <div class="pc-foot">
-          <span class="pc-prog">{{ p.translated }} / {{ p.total }} <span class="pc-pct">{{ pct(p) }}%</span></span>
+          <span class="pc-prog"
+            >{{ p.translated }} / {{ p.total }} <span class="pc-pct">{{ pct(p) }}%</span></span
+          >
           <span class="pc-actions">
             <span class="pc-export-wrap">
-              <button class="pc-act" :title="t('export_translation')" @click.stop="toggleExportMenu(p, $event.currentTarget)">
+              <button
+                class="pc-act"
+                :title="t('export_translation')"
+                @click.stop="toggleExportMenu(p, $event.currentTarget)"
+              >
                 <Icon name="download" :size="15" />
               </button>
               <Teleport v-if="exportMenuFor === (p.pair || 'legacy')" to=".app-container">
@@ -66,80 +74,88 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-import { translationPairs } from '../store.js';
-import { switchPair, deletePair, exportTranslation, removeMod, exportAllStrings } from '../actions.js';
-import { t } from '../locales.js';
-import Icon from './Icon.vue';
+import { ref, onMounted, onUnmounted } from 'vue'
+import { translationPairs } from '../store.js'
+import {
+  switchPair,
+  deletePair,
+  exportTranslation,
+  removeMod,
+  exportAllStrings,
+} from '../actions.js'
+import { t } from '../locales.js'
+import Icon from './Icon.vue'
 
-const exportMenuFor = ref(null);
-const menuPosition = ref({});
+const exportMenuFor = ref(null)
+const menuPosition = ref({})
 
 function toggleExportMenu(p, button) {
-  const key = p.pair || 'legacy';
-  if (exportMenuFor.value === key) return closeMenu();
-  const rect = button.getBoundingClientRect();
-  const below = window.innerHeight - rect.bottom;
-  const above = rect.top;
+  const key = p.pair || 'legacy'
+  if (exportMenuFor.value === key) return closeMenu()
+  const rect = button.getBoundingClientRect()
+  const below = window.innerHeight - rect.bottom
+  const above = rect.top
   menuPosition.value = {
     right: `clamp(12px, ${window.innerWidth - rect.right}px, 100vw - 272px)`,
     ...(below >= above
       ? { top: `${rect.bottom + 6}px` }
       : { bottom: `${window.innerHeight - rect.top + 6}px` }),
     maxHeight: `${Math.max(above, below) - 18}px`,
-  };
-  exportMenuFor.value = key;
+  }
+  exportMenuFor.value = key
 }
 
 function doExport(p, mode) {
-  exportMenuFor.value = null;
-  exportTranslation(p, mode);
+  exportMenuFor.value = null
+  exportTranslation(p, mode)
 }
 
 async function doExportStrings(p) {
-  exportMenuFor.value = null;
+  exportMenuFor.value = null
   // Экспорт читает БД активной пары — переключаемся на выбранную, если нужно.
-  if (!p.is_active) await switchPair(p);
-  await exportAllStrings();
+  if (!p.is_active) await switchPair(p)
+  await exportAllStrings()
 }
 
 function doRemove(p) {
-  exportMenuFor.value = null;
-  removeMod(p);
+  exportMenuFor.value = null
+  removeMod(p)
 }
 
-function closeMenu() { exportMenuFor.value = null; }
+function closeMenu() {
+  exportMenuFor.value = null
+}
 function onScroll(event) {
-  if (exportMenuFor.value && !event.target.closest?.('.export-menu')) closeMenu();
+  if (exportMenuFor.value && !event.target.closest?.('.export-menu')) closeMenu()
 }
 onMounted(() => {
-  document.addEventListener('click', closeMenu);
-  document.addEventListener('scroll', onScroll, true);
-  window.addEventListener('resize', closeMenu);
-});
+  document.addEventListener('click', closeMenu)
+  document.addEventListener('scroll', onScroll, true)
+  window.addEventListener('resize', closeMenu)
+})
 onUnmounted(() => {
-  document.removeEventListener('click', closeMenu);
-  document.removeEventListener('scroll', onScroll, true);
-  window.removeEventListener('resize', closeMenu);
-});
+  document.removeEventListener('click', closeMenu)
+  document.removeEventListener('scroll', onScroll, true)
+  window.removeEventListener('resize', closeMenu)
+})
 
 function pct(p) {
-  return p.total > 0 ? Math.round((p.translated / p.total) * 100) : 0;
+  return p.total > 0 ? Math.round((p.translated / p.total) * 100) : 0
 }
 
 // Статус пары: черновик (не собрано) / собрано / изменено (собрано, но БД менялась).
 function statusKey(p) {
-  if (p.is_built && p.is_dirty) return 'dirty';
-  if (p.is_built) return 'built';
-  return 'draft';
+  if (p.is_built && p.is_dirty) return 'dirty'
+  if (p.is_built) return 'built'
+  return 'draft'
 }
 function statusLabel(p) {
-  return t('pair_status_' + statusKey(p));
+  return t('pair_status_' + statusKey(p))
 }
 
 function pairTitle(p) {
-  if (p.is_legacy) return t('pairs_legacy_hint');
-  return `${p.source} → ${p.target} — ${p.translated}/${p.total} (${pct(p)}%)`;
+  if (p.is_legacy) return t('pairs_legacy_hint')
+  return `${p.source} → ${p.target} — ${p.translated}/${p.total} (${pct(p)}%)`
 }
 </script>
 
@@ -174,9 +190,14 @@ function pairTitle(p) {
   background: var(--bg-panel);
   border: 1px solid var(--border-input);
   cursor: pointer;
-  transition: border-color .15s, background .15s, box-shadow .15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
 }
-.pair-card:hover { border-color: var(--accent, #4ea1d3); }
+.pair-card:hover {
+  border-color: var(--accent, #4ea1d3);
+}
 .pair-card.active {
   border-color: var(--accent, #4ea1d3);
   background: color-mix(in srgb, var(--accent, #4ea1d3) 12%, transparent);
@@ -200,21 +221,32 @@ function pairTitle(p) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pc-arrow { color: var(--accent, #4ea1d3); }
+.pc-arrow {
+  color: var(--accent, #4ea1d3);
+}
 
 .pc-status {
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: .4px;
+  letter-spacing: 0.4px;
   padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.st-draft { color: var(--text-secondary, #888); background: color-mix(in srgb, var(--text-secondary, #888) 16%, transparent); }
-.st-built { color: #3fae6a; background: rgba(63, 174, 106, .15); }
-.st-dirty { color: #eab308; background: rgba(234, 179, 8, .16); }
+.st-draft {
+  color: var(--text-secondary, #888);
+  background: color-mix(in srgb, var(--text-secondary, #888) 16%, transparent);
+}
+.st-built {
+  color: #3fae6a;
+  background: rgba(63, 174, 106, 0.15);
+}
+.st-dirty {
+  color: #eab308;
+  background: rgba(234, 179, 8, 0.16);
+}
 
 .pc-bar {
   height: 6px;
@@ -226,7 +258,7 @@ function pairTitle(p) {
   height: 100%;
   border-radius: 999px;
   background: var(--accent, #4ea1d3);
-  transition: width .3s ease;
+  transition: width 0.3s ease;
 }
 
 .pc-foot {
@@ -241,18 +273,27 @@ function pairTitle(p) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.pc-pct { color: var(--text-main); font-weight: 600; margin-left: 2px; }
+.pc-pct {
+  color: var(--text-main);
+  font-weight: 600;
+  margin-left: 2px;
+}
 
 .pc-actions {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  opacity: .55;
-  transition: opacity .15s;
+  opacity: 0.55;
+  transition: opacity 0.15s;
 }
-.pair-card:hover .pc-actions { opacity: 1; }
+.pair-card:hover .pc-actions {
+  opacity: 1;
+}
 
-.pc-export-wrap { position: relative; display: inline-flex; }
+.pc-export-wrap {
+  position: relative;
+  display: inline-flex;
+}
 .pc-act {
   display: inline-flex;
   align-items: center;
@@ -264,10 +305,20 @@ function pairTitle(p) {
   color: var(--text-secondary, #aaa);
   cursor: pointer;
   border-radius: 7px;
-  transition: color .15s, border-color .15s, background .15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
 }
-.pc-act:hover { color: var(--accent, #4ea1d3); border-color: var(--accent, #4ea1d3); }
-.pc-del:hover { color: #e05a5a; border-color: #e05a5a; background: rgba(224, 90, 90, .12); }
+.pc-act:hover {
+  color: var(--accent, #4ea1d3);
+  border-color: var(--accent, #4ea1d3);
+}
+.pc-del:hover {
+  color: #e05a5a;
+  border-color: #e05a5a;
+  background: rgba(224, 90, 90, 0.12);
+}
 
 .export-menu {
   position: fixed;
@@ -283,7 +334,7 @@ function pairTitle(p) {
   background: var(--bg-panel);
   border: 1px solid var(--border-main);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   cursor: default;
 }
 .export-opt {
@@ -298,10 +349,28 @@ function pairTitle(p) {
   border-radius: 8px;
   cursor: pointer;
 }
-.export-opt:hover { background: color-mix(in srgb, var(--accent, #4ea1d3) 16%, transparent); }
-.export-opt-title { font-size: 12px; font-weight: 600; color: var(--text-main); }
-.export-opt-hint { font-size: 11px; color: var(--text-secondary); line-height: 1.35; white-space: normal; }
-.export-opt-danger { border-top: 1px solid var(--border-main); margin-top: 2px; }
-.export-opt-danger:hover { background: rgba(224,90,90,.14); }
-.export-opt-danger .export-opt-title { color: #e05a5a; }
+.export-opt:hover {
+  background: color-mix(in srgb, var(--accent, #4ea1d3) 16%, transparent);
+}
+.export-opt-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.export-opt-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  white-space: normal;
+}
+.export-opt-danger {
+  border-top: 1px solid var(--border-main);
+  margin-top: 2px;
+}
+.export-opt-danger:hover {
+  background: rgba(224, 90, 90, 0.14);
+}
+.export-opt-danger .export-opt-title {
+  color: #e05a5a;
+}
 </style>

@@ -33,6 +33,8 @@ A GUI tool for text extraction, localization and translation-mod building for ga
 
 Platform: **Windows x64**. License: **GPL-3.0**.
 
+[Documentation](docs/README.md)
+
 ## Screenshots
 
 <table>
@@ -117,7 +119,9 @@ Strings with a foreign `[var]` placeholder are skipped to avoid `KeyError` in th
 
 ## Building from source
 
-Requires Node.js 20.19+ (20.x) or 22.12+ and Rust (the Tauri toolchain). Prebuilt sidecars are in `src-tauri/bin/`.
+Requires Node.js (20.19+ on 20.x, 22.13+ on 22.x, or 24+) and Rust with the Tauri toolchain. Prebuilt sidecars are in `src-tauri/bin/`.
+
+See [Code checks](docs/dev/LINTING.md) and [WebView security policy](docs/dev/CSP.md).
 
 ```
 npm install
@@ -135,7 +139,8 @@ Third-party components:
 | [unrpa](https://github.com/Lattyware/unrpa) | GPL-3.0 | `.rpa` archive unpacking |
 | [unrpyc](https://github.com/CensoredUsername/unrpyc) | MIT (`codegen.py` — BSD-3) | `.rpyc` decompilation (source viewer) |
 
-Full license texts are in `src-tauri/licenses/`, and inside the app: "About" → "Open licenses folder".
+See [Third-party components](docs/THIRD-PARTY.md) for the npm and Rust package versions and licenses.
+The [unrpa and unrpyc license files](src-tauri/licenses/) are also available under "About" → "Open licenses folder".
 
 ## Credits
 
