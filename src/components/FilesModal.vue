@@ -199,10 +199,8 @@ const counts = computed(() => {
 
 const pool = computed(() => filter.value === 'all' ? files.value : files.value.filter(f => f.status === filter.value));
 const visible = computed(() => {
-  const arr = pool.value;
   const q = query.value.trim().toLowerCase();
-  if (q) arr = arr.filter((f) => f.rel_path.toLowerCase().includes(q));
-  return arr;
+  return q ? pool.value.filter(f => f.rel_path.toLowerCase().includes(q)) : pool.value;
 });
 
 function name(rel) { return getFileName(rel); }

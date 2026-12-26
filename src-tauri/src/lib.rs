@@ -5,6 +5,7 @@ pub use migration::migrate_translations_core;
 pub mod db;
 mod interpolation;
 mod llm;
+mod api_keys;
 pub mod error;
 pub mod models;
 pub mod tm;
@@ -2288,7 +2289,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             read_text_file, write_text_file, scan_project, run_unrpa, discover_source_languages,
-            prepare_writable, export_translation, llm::llm_chat_request, llm::llm_api_capabilities, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
+            prepare_writable, export_translation, llm::llm_chat_request, llm::llm_api_capabilities,
+            api_keys::has_api_key, api_keys::set_api_key, is_path_writable, remove_renforge_mod, cancel_export, export_strings, list_game_files,
             generate_translations, apply_renforge_patch, get_project_fonts, open_font_file, get_character_mapping, get_images_list, import_localized_image, delete_localized_image, open_in_explorer,
             get_audio_list, import_localized_audio, delete_localized_audio, extract_and_ingest_project,
             migration::migration_sources, migration::migrate_translations,

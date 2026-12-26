@@ -117,7 +117,7 @@ Strings with a foreign `[var]` placeholder are skipped to avoid `KeyError` in th
 
 ## Building from source
 
-Requires Node.js and Rust (the Tauri toolchain). Prebuilt sidecars are in `src-tauri/bin/`.
+Requires Node.js 20.19+ (20.x) or 22.12+ and Rust (the Tauri toolchain). Prebuilt sidecars are in `src-tauri/bin/`.
 
 ```
 npm install

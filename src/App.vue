@@ -24,7 +24,7 @@
 
 <script setup>
 import { onMounted, onUnmounted, computed, defineAsyncComponent } from 'vue';
-import { uiTheme, currentMode, activePopover, isAiModalOpen, showUpdateModal, showTmModal, showSourceModal, showAddStringModal, showDeliveryHooksModal, showAboutModal, showFilesModal, showUncoveredModal, uiAccent, resolveAccent, contrastFor } from './store.js';
+import { showMsg, uiTheme, currentMode, activePopover, isAiModalOpen, showUpdateModal, showTmModal, showSourceModal, showAddStringModal, showDeliveryHooksModal, showAboutModal, showFilesModal, showUncoveredModal, uiAccent, resolveAccent, contrastFor } from './store.js';
 
 import Header from './components/Header.vue';
 import GlobalMessages from './components/GlobalMessages.vue';
@@ -37,6 +37,8 @@ import AboutModal from './components/AboutModal.vue';
 import UncoveredModal from './components/UncoveredModal.vue';
 import AppUpdateModal from './components/AppUpdateModal.vue';
 import { checkForAppUpdate } from './updater.js';
+import { migrateApiKey } from './apiKeys.js';
+import { t } from './locales.js';
 import Dashboard from './components/Dashboard.vue';
 import Editor from './components/Editor.vue';
 import ImageGallery from './components/ImageGallery.vue';
@@ -57,7 +59,11 @@ function handleContextMenu(e) {
   if (!isInput && !hasSelection) e.preventDefault();
 }
 
-onMounted(() => { window.addEventListener('contextmenu', handleContextMenu); setTimeout(() => checkForAppUpdate(), 3000); });
+onMounted(() => {
+  window.addEventListener('contextmenu', handleContextMenu);
+  migrateApiKey().catch(() => showMsg('error', t('ai_key_storage_error')));
+  setTimeout(() => checkForAppUpdate(), 3000);
+});
 onUnmounted(() => { window.removeEventListener('contextmenu', handleContextMenu); });
 </script>
 

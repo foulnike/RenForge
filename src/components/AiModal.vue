@@ -80,7 +80,14 @@
                       <label>URL</label>
                       <input type="text" v-model="apiUrl" @change="saveApiSettings" placeholder="https://api.openai.com/v1" />
                       <label>{{ t('ai_api_key') }}</label>
-                      <input type="password" v-model="apiKey" @change="saveApiSettings" placeholder="sk-..." autocomplete="off" />
+                      <div class="ai-key-field">
+                        <input type="password" v-model="apiKey" :aria-label="t('ai_api_key')" :disabled="savingKey"
+                               :placeholder="hasKey ? t('ai_key_saved') : 'sk-...'" autocomplete="off"
+                               @keydown.enter.prevent="saveKey()" />
+                        <button v-if="apiKey.trim()" class="btn btn-secondary" :disabled="savingKey" @click="saveKey()">{{ t('save') }}</button>
+                        <button v-else-if="hasKey" class="icon-close-btn" :disabled="savingKey" @click="saveKey(true)"
+                                :title="t('ai_key_remove')" :aria-label="t('ai_key_remove')"><Icon name="trash" :size="15" /></button>
+                      </div>
                       <label>{{ t('ai_model') }}</label>
                       <input type="text" v-model="apiModel" @change="saveApiSettings" placeholder="gpt-4o-mini" />
                       <template v-if="apiEffortLevels.length">
@@ -154,6 +161,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { defaultApiUrl } from '../apiKeys.js';
 import { isAiModalOpen, parsedBlocks, targetLang, glossary, gameContext, charMap, showMsg, currentFilePath, editorDirty, editorResizeTick } from '../store.js';
 import { getBlockStatus } from '../actions.js';
 import { stripLeadingPrefix } from '../diagnostics.js';
@@ -192,8 +200,42 @@ const isOllamaTranslating = ref(false);
 const chunkSize = ref(parseInt(localStorage.getItem('renforge_ai_chunk')) || 25);
 
 // Облачный OpenAI-совместимый API
-const apiUrl = ref(localStorage.getItem('renforge_api_url') || 'https://api.openai.com/v1');
-const apiKey = ref(localStorage.getItem('renforge_api_key') || '');
+const apiUrl = ref(localStorage.getItem('renforge_api_url') || defaultApiUrl);
+const apiKey = ref('');
+const hasKey = ref(false);
+const savingKey = ref(false);
+watch([apiUrl, aiTab], ([url, tab], previous, onCleanup) => {
+    if (url !== previous?.[0]) apiKey.value = '';
+    hasKey.value = false;
+    if (tab !== 'api') return;
+    let active = true;
+    const timer = setTimeout(async () => {
+        try {
+            const saved = await invoke('has_api_key', { baseUrl: url.trim() });
+            if (active && !savingKey.value) hasKey.value = saved;
+        } catch { /* The URL may still be incomplete. */ }
+    }, 180);
+    onCleanup(() => { active = false; clearTimeout(timer); });
+}, { flush: 'sync' });
+
+async function saveKey(remove = false) {
+    if (savingKey.value) return false;
+    if (!remove && !apiKey.value.trim()) return true;
+    const baseUrl = apiUrl.value.trim();
+    savingKey.value = true;
+    try {
+        await invoke('set_api_key', { baseUrl, key: remove ? '' : apiKey.value });
+        if (baseUrl !== apiUrl.value.trim()) return false;
+        apiKey.value = '';
+        hasKey.value = !remove;
+        return true;
+    } catch {
+        showMsg('error', t('ai_key_storage_error'));
+        return false;
+    } finally {
+        savingKey.value = false;
+    }
+}
 const apiModel = ref(localStorage.getItem('renforge_api_model') || 'gpt-4o-mini');
 const previousApiTemp = Number.parseFloat(localStorage.getItem('renforge_api_temp'));
 const defaultApiTemp = Number.isFinite(previousApiTemp) ? Math.min(2, Math.max(0, previousApiTemp)) : 0.3;
@@ -245,6 +287,7 @@ const apiTemperatureValue = computed(() => Math.min(apiTemp.value, apiCapabiliti
 let apiLookupVersion = 0;
 
 async function loadApiCapabilities(authenticate = false) {
+    if (authenticate && !(await saveKey())) return;
     const version = ++apiLookupVersion;
     apiCapabilitiesLoading.value = true;
     apiCapabilitiesUnavailable.value = false;
@@ -252,7 +295,7 @@ async function loadApiCapabilities(authenticate = false) {
         const capabilities = await invoke('llm_api_capabilities', {
             baseUrl: apiUrl.value.trim(),
             model: apiModel.value.trim(),
-            apiKey: authenticate ? apiKey.value.trim() || null : null,
+            authenticate,
         });
         if (version !== apiLookupVersion) return;
         apiCapabilities.value = capabilities;
@@ -489,15 +532,14 @@ function importAiBatch() {
 
 function saveApiSettings() {
     localStorage.setItem('renforge_api_url', apiUrl.value);
-    localStorage.setItem('renforge_api_key', apiKey.value);
     localStorage.setItem('renforge_api_model', apiModel.value);
 }
 
 async function runApiLLM() {
+    if (!(await saveKey())) return;
     saveApiSettings();
     const settings = {
         baseUrl: apiUrl.value.trim(),
-        apiKey: apiKey.value,
         model: apiModel.value.trim(),
         temperature: apiTemperatureAvailable.value ? apiTemperatureValue.value : null,
         reasoningEffort: selectedApiEffort.value || null,

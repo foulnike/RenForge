@@ -117,7 +117,7 @@ GUI-инструмент для извлечения текста, локали�
 
 ## Сборка из исходников
 
-Требуются Node.js и Rust (toolchain для Tauri). Готовые сайдкары лежат в `src-tauri/bin/`.
+Требуются Node.js 20.19+ (ветка 20.x) или 22.12+ и Rust (toolchain для Tauri). Готовые сайдкары лежат в `src-tauri/bin/`.
 
 ```
 npm install

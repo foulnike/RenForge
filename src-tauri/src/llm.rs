@@ -178,7 +178,7 @@ fn advertised_capabilities(model: &Value, openrouter: bool) -> Option<ModelCapab
 pub(crate) async fn llm_api_capabilities(
     base_url: String,
     model: String,
-    api_key: Option<String>,
+    authenticate: bool,
 ) -> Result<Option<ModelCapabilities>, String> {
     let mut url = api_url(&base_url, "models")?;
     let host = url.host_str().unwrap_or_default();
@@ -203,13 +203,9 @@ pub(crate) async fn llm_api_capabilities(
         .redirect(Policy::none())
         .build()
         .map_err(|_| "Не удалось создать HTTP-клиент.".to_string())?;
-    let mut request = client.get(url);
-    if !openrouter {
-        if let Some(key) = api_key
-            .as_deref()
-            .map(str::trim)
-            .filter(|key| !key.is_empty())
-        {
+    let mut request = client.get(url.clone());
+    if authenticate && !openrouter {
+        if let Some(key) = crate::api_keys::for_request(&url)? {
             request = request.bearer_auth(key);
         }
     }
@@ -283,7 +279,6 @@ fn chat_body(
 #[tauri::command]
 pub(crate) async fn llm_chat_request(
     base_url: String,
-    api_key: String,
     model: String,
     system: String,
     user: String,
@@ -300,12 +295,13 @@ pub(crate) async fn llm_chat_request(
         reasoning_effort.as_deref(),
     );
     let client = Client::builder()
+        .redirect(Policy::none())
         .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| e.to_string())?;
-    let mut request = client.post(url).json(&body);
-    if !api_key.trim().is_empty() {
-        request = request.bearer_auth(api_key.trim());
+    let mut request = client.post(url.clone()).json(&body);
+    if let Some(key) = crate::api_keys::for_request(&url)? {
+        request = request.bearer_auth(key);
     }
     let response = request
         .send()
