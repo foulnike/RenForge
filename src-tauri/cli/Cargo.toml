@@ -12,4 +12,4 @@ path = "src/main.rs"
 [dependencies]
 renforge_lib = { path = "..", package = "renforge" }
 serde_json = "1.0"
-rusqlite = { version = "0.41.1", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
