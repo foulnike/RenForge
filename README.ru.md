@@ -25,6 +25,8 @@
 
 Вопросы по работе RenForge и предложения по улучшению можно обсудить в [Discussions](https://github.com/foulnike/RenForge/discussions). Об ошибках сообщайте в [Issues](https://github.com/foulnike/RenForge/issues), а для личных обращений пишите на [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
 
+Об уязвимостях [сообщайте приватно](https://github.com/foulnike/RenForge/security/advisories/new). Что указать в отчёте, описано в [политике безопасности](SECURITY.md#политика-безопасности).
+
 ---
 
 GUI-инструмент для извлечения текста, локализации и сборки модов-переводов игр на движке **Ren'Py**. Распаковка ресурсов, извлечение строк, редактор перевода, локализация медиа и сборка готового мода — в одном окне, без установки Python и без работы с Ren'Py SDK.

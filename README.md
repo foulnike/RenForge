@@ -25,6 +25,8 @@
 
 Ask questions about RenForge or suggest improvements in [Discussions](https://github.com/foulnike/RenForge/discussions). Report bugs in [Issues](https://github.com/foulnike/RenForge/issues). For private inquiries, email [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
 
+[Report a vulnerability privately](https://github.com/foulnike/RenForge/security/advisories/new). See the [security policy](SECURITY.md) for what to include.
+
 ---
 
 A GUI tool for text extraction, localization and translation-mod building for games made with the **Ren'Py** engine. Asset unpacking, string extraction, a translation editor, media localization and final mod assembly — all in one window, with no Python installation and no Ren'Py SDK.
