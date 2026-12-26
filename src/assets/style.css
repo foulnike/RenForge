@@ -1654,6 +1654,7 @@ body {
 }
 .fake-input-wrapper:focus-within {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   background-color: var(--bg-input-focus);
 }
 .translated-prefix {
@@ -2282,7 +2283,7 @@ textarea {
   font-size: 13px;
   line-height: 1.5;
 }
-textarea:focus {
+textarea:where(:not(.transparent-input)):focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
 }
@@ -2752,6 +2753,9 @@ textarea:focus {
 }
 .dashboard-overview .search-input {
   height: auto;
+}
+.dashboard-overview .search-input:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 @supports (animation-timeline: scroll(self block)) and (animation-range: 0px 16px) {
@@ -3441,8 +3445,8 @@ textarea:focus {
   background-clip: padding-box;
 }
 
-/* Видимый фокус только с клавиатуры */
-:focus-visible {
+/* Поиск и поле перевода показывают фокус внутри общей рамки. */
+:focus-visible:not(:where(.dashboard-overview .search-input, .transparent-input)) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;

@@ -23,23 +23,42 @@
               {{ checking ? t('app_update_checking') : t('app_update_check') }}
             </button>
           </div>
-          <div class="about-app-sub">GPL-3.0 · © foulnike</div>
-          <a
-            class="about-link"
-            href="https://github.com/foulnike/RenForge"
-            target="_blank"
-            rel="noopener"
-            >github.com/foulnike/RenForge</a
-          >
+          <div class="about-app-sub">
+            <a :href="repo" @click.prevent="openLink(repo)">GitHub</a>
+            <span>© foulnike</span>
+            <a :href="license" @click.prevent="openLink(license)">GPL-3.0</a>
+            <a :href="'mailto:' + email" @click.prevent="openLink('mailto:' + email)">{{
+              email
+            }}</a>
+          </div>
         </div>
 
-        <div class="about-section-title">{{ t('about_third_party') }}</div>
-        <pre class="about-notices">{{ notices }}</pre>
+        <div class="about-links">
+          <a v-for="[key, url] in links" :key="key" :href="url" @click.prevent="openLink(url)">
+            {{ t(key) }}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12 12 4M4 4h8v8" />
+            </svg>
+          </a>
+        </div>
+
+        <details>
+          <summary>{{ t('about_notices') }}</summary>
+          <pre class="about-notices">{{ notices }}</pre>
+        </details>
       </div>
 
       <div class="about-footer">
-        <span class="about-foot-note">{{ t('about_licenses_note') }}</span>
-        <span class="about-foot-spacer"></span>
         <button class="btn btn-secondary" @click="openFolder">
           <Icon name="file" :size="14" /> {{ t('about_open_licenses') }}
         </button>
@@ -50,7 +69,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { version as APP_VERSION } from '../../package.json'
+import notices from '../../src-tauri/licenses/THIRD_PARTY_NOTICES.txt?raw'
 import { invoke } from '@tauri-apps/api/core'
 import { resolveResource } from '@tauri-apps/api/path'
 import { showAboutModal, showMsg } from '../store.js'
@@ -59,32 +81,29 @@ import Icon from './Icon.vue'
 import appLogo from '../assets/app-logo.png'
 import { checkForAppUpdate } from '../updater.js'
 
-const APP_VERSION = '1.3.5'
-
-// Английская атрибуция-фолбэк (на случай, если ресурс не прочитался, напр. в dev).
-const FALLBACK = `RenForge v${APP_VERSION} — GPL-3.0 — (c) foulnike
-https://github.com/foulnike/RenForge
-
-Third-party components:
-- unrpa 2.3.0 — GPL-3.0 — (c) Gareth Latty (Lattyware)
-  https://github.com/Lattyware/unrpa
-- unrpyc — MIT (+ BSD-3 for codegen.py) — (c) Yuri K. Schlesner, CensoredUsername, Jackmcbarn
-  https://github.com/CensoredUsername/unrpyc
-
-Full license texts are in the application's licenses/ folder.`
-
-const notices = ref(FALLBACK)
+const repo = 'https://github.com/foulnike/RenForge'
+const email = 'foulnike@protonmail.com'
+const main = repo + '/blob/main/'
+const license = main + 'LICENSE'
+const links = [
+  ['about_docs', main + 'docs/README.md'],
+  ['about_releases', repo + '/releases'],
+  ['about_discussions', repo + '/discussions'],
+  ['about_issues', repo + '/issues'],
+  ['about_privacy', main + 'docs/PRIVACY.md'],
+  ['about_terms', main + 'docs/TERMS.md'],
+  ['about_security', main + 'SECURITY.md'],
+  ['about_third_party', main + 'docs/THIRD-PARTY.md'],
+]
 const checking = ref(false)
 
-onMounted(async () => {
+async function openLink(url) {
   try {
-    const p = await resolveResource('licenses/THIRD_PARTY_NOTICES.txt')
-    const txt = await invoke('read_text_file', { path: p })
-    if (txt && txt.trim()) notices.value = txt
-  } catch (e) {
-    // оставляем FALLBACK (dev / ресурс недоступен)
+    await openUrl(url)
+  } catch (error) {
+    showMsg('error', String(error))
   }
-})
+}
 
 async function openFolder() {
   try {
@@ -143,6 +162,7 @@ function close() {
   display: flex;
   align-items: center;
   gap: 14px;
+  justify-content: space-between;
   flex-wrap: wrap;
   min-height: 30px;
 }
@@ -173,26 +193,56 @@ function close() {
   align-self: center;
 }
 .about-app-sub {
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   color: var(--text-secondary);
-}
-.about-link {
   font-size: 13px;
+}
+.about-app-sub a {
   color: var(--accent);
   text-decoration: none;
 }
-.about-link:hover {
+.about-app-sub a:hover {
   text-decoration: underline;
 }
-.about-section-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.about-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 8px;
+}
+.about-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--text-main);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-main);
+  border-radius: 8px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.about-links svg {
   color: var(--text-muted);
+  flex-shrink: 0;
+}
+.about-links a:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+.about-links a:is(:hover, :focus-visible) svg,
+summary:hover {
+  color: var(--accent);
+}
+summary {
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
 }
 .about-notices {
-  margin: 0;
+  margin: 10px 0 0;
   white-space: pre-wrap;
   word-break: break-word;
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -203,10 +253,10 @@ function close() {
   border: 1px solid var(--border-input);
   border-radius: var(--radius-md, 8px);
   padding: 12px 14px;
-  max-height: 46vh;
-  overflow: auto;
 }
 .about-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -215,12 +265,5 @@ function close() {
   background: var(--bg-panel);
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
-}
-.about-foot-note {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.about-foot-spacer {
-  flex: 1;
 }
 </style>

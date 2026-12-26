@@ -10,7 +10,7 @@
         >
           <img :src="appLogo" class="logo-img" alt="" /><span class="logo-text"
             ><span class="logo-ren">Ren</span><span class="logo-forge">Forge</span
-            ><sup class="version">1.3.5</sup></span
+            ><sup class="version">{{ appVersion }}</sup></span
           >
         </div>
 
@@ -447,6 +447,7 @@
 </template>
 
 <script setup>
+import { version as appVersion } from '../../package.json'
 import { ref, computed, watch } from 'vue'
 import { open, ask } from '@tauri-apps/plugin-dialog'
 import { t, SCRIPT_CODES } from '../locales.js'

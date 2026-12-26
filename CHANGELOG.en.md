@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.md) · **English**
 
+## [1.3.6]
+
+- Moved API keys to Windows Credential Manager.
+- Updated dependencies, enabled WebView Content Security Policy (CSP) and moved Ollama requests to Rust.
+- Added documentation, support and license links to the About window.
+- Fixed filename search and input focus outlines in the dashboard and editor.
+
 ## [1.3.5]
 
 ### Added

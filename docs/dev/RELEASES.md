@@ -2,7 +2,7 @@
 
 ## Русская версия
 
-1. Обновите версию в npm, обоих пакетах Cargo, lock-файлах, `tauri.conf.json`, `Header.vue`, `AboutModal.vue`, `extractor/version_info.txt` и обоих README.
+1. Обновите версию в npm, обоих пакетах Cargo, lock-файлах, `tauri.conf.json`, `extractor/version_info.txt` и обоих README.
 2. Добавьте непустой раздел `## [X.Y.Z]` в `CHANGELOG.md` и `CHANGELOG.en.md`.
 3. Отправьте изменения в `main`. После проверок отправьте тег `vX.Y.Z` на проверенный коммит.
 
@@ -10,7 +10,7 @@
 
 ## English
 
-1. Update the version in npm, both Cargo packages, lockfiles, `tauri.conf.json`, `Header.vue`, `AboutModal.vue`, `extractor/version_info.txt` and both READMEs.
+1. Update the version in npm, both Cargo packages, lockfiles, `tauri.conf.json`, `extractor/version_info.txt` and both READMEs.
 2. Add a nonempty `## [X.Y.Z]` section to `CHANGELOG.md` and `CHANGELOG.en.md`.
 3. Push the changes to `main`. Once checks pass, tag the tested commit `vX.Y.Z` and push the tag.
 
