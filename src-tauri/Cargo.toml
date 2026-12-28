@@ -36,7 +36,7 @@ tokio = { version = "1", features = ["full"] }
 ttf-parser = "0.20"
 strsim = "0.11"
 regex = "1"
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.13", features = ["json"] }
 fs2 = "0.4"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
