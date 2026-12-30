@@ -14,6 +14,7 @@
 
 | Русский | English |
 | --- | --- |
+| [Участие в разработке](CONTRIBUTING.md#участие-в-разработке-renforge) | [Contributing](CONTRIBUTING.md#contributing-to-renforge) |
 | [Архитектура](dev/ARCHITECTURE.md#русская-версия) | [Architecture](dev/ARCHITECTURE.md#english) |
 | [Хранение данных](dev/STORAGE.md#русская-версия) | [Storage](dev/STORAGE.md#english) |
 | [Механизм перевода](dev/TRANSLATION.md#русская-версия) | [Translation pipeline](dev/TRANSLATION.md#english) |
@@ -26,6 +27,7 @@
 
 | Русский | English |
 | --- | --- |
+| [Правила поведения](CODE_OF_CONDUCT.md#правила-поведения-в-renforge) | [Code of conduct](CODE_OF_CONDUCT.md#renforge-code-of-conduct) |
 | [Конфиденциальность](PRIVACY.md#русская-версия) | [Privacy](PRIVACY.md#english) |
 | [Условия использования](TERMS.md#русская-версия) | [Terms of use](TERMS.md#english) |
 | [Безопасность](../SECURITY.md#политика-безопасности) | [Security](../SECURITY.md#security-policy) |
