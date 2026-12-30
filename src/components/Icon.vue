@@ -167,6 +167,20 @@
       <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
     </template>
     <!-- Музыкальная нота -->
+    <template v-else-if="name === 'previous'">
+      <path d="M5 5v14" />
+      <path d="M19 5 9 12l10 7z" fill="currentColor" />
+    </template>
+    <template v-else-if="name === 'next'">
+      <path d="M19 5v14" />
+      <path d="m5 5 10 7-10 7z" fill="currentColor" />
+    </template>
+    <template v-else-if="name === 'play'">
+      <path d="M7 4v16l13-8z" fill="currentColor" />
+    </template>
+    <template v-else-if="name === 'pause'">
+      <path d="M8 5v14M16 5v14" stroke-width="4" />
+    </template>
     <template v-else-if="name === 'music'">
       <path d="M9 18V5l12-2v13" />
       <circle cx="6" cy="18" r="3" />

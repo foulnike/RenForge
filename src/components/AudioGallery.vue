@@ -43,8 +43,8 @@
       </div>
     </aside>
 
-    <main class="media-main">
-      <div class="gallery-header">
+    <main class="media-main audio-main">
+      <div class="gallery-header audio-header">
         <h2>
           {{ t('audio') }}
           <span
@@ -52,7 +52,17 @@
             >› {{ audioSelectedFolder === '' ? t('all_folders') : audioSelectedFolder }}</span
           >
         </h2>
-        <div class="gallery-actions" style="display: flex; gap: 15px; align-items: center">
+        <AudioTransport
+          v-if="current"
+          :player="current.player"
+          :path="current.track.rel_path"
+          :can-skip="filteredAudio.length > 1 || (filteredAudio.length === 1 && currentIndex < 0)"
+          @skip="skipTrack"
+          @toggle="togglePlayback"
+          @seek="seekTrack"
+          @locate="locateTrack"
+        />
+        <div class="gallery-actions">
           <div class="audio-volume" :title="t('volume')">
             <button
               class="icon-text-btn"
@@ -84,7 +94,6 @@
             v-model="audioSearch"
             :placeholder="t('search_placeholder')"
             class="search-input"
-            style="width: 250px; padding: 8px 15px"
           />
         </div>
       </div>
@@ -100,11 +109,13 @@
         >
           <div
             class="gallery-card"
-            v-for="aud in paginatedAudio"
+            v-for="(aud, index) in renderedAudio"
+            v-show="index < paginatedAudio.length"
             :key="aud.rel_path"
             style="min-height: auto"
             :data-relpath="aud.rel_path"
             :class="{
+              'current-track': current?.track === aud,
               'is-hidden': hiddenAudio.includes(aud.rel_path),
               'drag-over': dragOverPath === aud.rel_path,
             }"
@@ -119,10 +130,12 @@
               "
             >
               <audio
+                ref="players"
+                :data-path="aud.rel_path"
                 controls
                 controlsList="nodownload"
                 :src="getAudioSrc(aud)"
-                @play="onAudioPlay"
+                @play="onAudioPlay($event, aud)"
                 @volumechange="onAudioVolumeChange"
                 style="width: 100%; height: 36px; outline: none"
               ></audio>
@@ -297,7 +310,17 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import {
+  ref,
+  shallowRef,
+  defineAsyncComponent,
+  computed,
+  watch,
+  onMounted,
+  onBeforeUnmount,
+  onUnmounted,
+  nextTick,
+} from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -314,12 +337,15 @@ import {
   getFolderFromPath,
 } from '../store.js'
 
+const AudioTransport = defineAsyncComponent(() => import('./AudioTransport.vue'))
 const audioFiles = ref([])
 const audioSearch = ref('')
 const audioSelectedFolder = ref('')
 const audioCurrentPage = ref(1)
 const audioItemsPerPage = 100
 const isAudioLoading = ref(false)
+const players = shallowRef([])
+const current = shallowRef(null)
 
 // --- Единая громкость для всех плееров (синхронизируется в обе стороны, хранится в localStorage) ---
 const VOLUME_KEY = 'renforge_audio_volume'
@@ -333,7 +359,7 @@ let lastNonZeroVolume = audioVolume.value > 0 ? audioVolume.value : 1
 // Применяет текущую громкость ко всем плеерам на странице. Сравнение по допуску, чтобы
 // не гонять лишние присваивания и не зацикливать событие volumechange.
 function applyVolumeToAll() {
-  document.querySelectorAll('audio').forEach((a) => {
+  players.value.forEach((a) => {
     if (Math.abs(a.volume - audioVolume.value) > 0.001) a.volume = audioVolume.value
     a.muted = audioVolume.value === 0
   })
@@ -397,8 +423,16 @@ watch([audioSearch, audioSelectedFolder], () => {
 })
 // Перезагружаем список аудио при смене проекта/языка, даже если вкладка не переоткрывалась.
 watch([projectPath, targetLang], () => {
+  resetPlayback()
+  audioCurrentPage.value = 1
   loadAudio()
 })
+
+function resetPlayback() {
+  current.value?.player.pause()
+  current.value = null
+}
+onBeforeUnmount(resetPlayback)
 
 onMounted(() => {
   loadAudio()
@@ -452,6 +486,12 @@ async function loadAudio() {
   }
 }
 
+function matchesSearch(track, query) {
+  return (
+    track.rel_path.toLowerCase().includes(query) || track.mapped_text?.toLowerCase().includes(query)
+  )
+}
+
 const filteredAudio = computed(() => {
   let result = audioFiles.value
   if (!showHiddenMedia.value) {
@@ -469,11 +509,7 @@ const filteredAudio = computed(() => {
   }
   if (audioSearch.value) {
     const q = audioSearch.value.toLowerCase()
-    result = result.filter(
-      (a) =>
-        a.rel_path.toLowerCase().includes(q) ||
-        (a.mapped_text && a.mapped_text.toLowerCase().includes(q)),
-    )
+    result = result.filter((track) => matchesSearch(track, q))
   }
   return result
 })
@@ -485,6 +521,75 @@ const paginatedAudio = computed(() => {
   const start = (audioCurrentPage.value - 1) * audioItemsPerPage
   return filteredAudio.value.slice(start, start + audioItemsPerPage)
 })
+
+// Keep the active audio element mounted when its card leaves the filtered page.
+const renderedAudio = computed(() => {
+  const page = paginatedAudio.value
+  const track = current.value?.track
+  return track && !page.includes(track) ? [...page, track] : page
+})
+const currentIndex = computed(() => filteredAudio.value.indexOf(current.value?.track))
+watch(audioTotalPages, validateAudioPage)
+
+async function skipTrack(direction) {
+  const list = filteredAudio.value
+  if (!list.length) return
+  const index = currentIndex.value
+  const next =
+    index < 0
+      ? direction > 0
+        ? 0
+        : list.length - 1
+      : (index + direction + list.length) % list.length
+  const track = list[next]
+  audioCurrentPage.value = Math.floor(next / audioItemsPerPage) + 1
+  await nextTick()
+  const player = players.value.find((el) => el.dataset.path === track.rel_path)
+  if (!player) return
+  current.value?.player.pause()
+  current.value = { player, track }
+  player.currentTime = 0
+  player.closest('.gallery-card')?.scrollIntoView({ block: 'nearest' })
+  await playTrack(player)
+}
+
+async function playTrack(player) {
+  try {
+    await player.play()
+  } catch (error) {
+    if (error.name !== 'AbortError') showMsg('error', t('audio_play_failed'))
+  }
+}
+
+function togglePlayback() {
+  const { player } = current.value
+  if (player.paused) playTrack(player)
+  else player.pause()
+}
+
+function seekTrack(seconds) {
+  current.value.player.currentTime = seconds
+}
+
+async function locateTrack() {
+  const { track, player } = current.value
+  const folder = getFolderFromPath(track.rel_path)
+  if (audioSelectedFolder.value && audioSelectedFolder.value !== folder)
+    audioSelectedFolder.value = folder
+  if (!matchesSearch(track, audioSearch.value.toLowerCase())) audioSearch.value = ''
+  if (hiddenAudio.value.includes(track.rel_path) || hiddenFolders.value.includes(folder)) {
+    showHiddenMedia.value = true
+  }
+  // Let the filter watchers reset pagination before selecting the destination page.
+  await nextTick()
+  if (current.value?.player !== player || currentIndex.value < 0) return
+  audioCurrentPage.value = Math.floor(currentIndex.value / audioItemsPerPage) + 1
+  await nextTick()
+  player.closest('.gallery-card')?.scrollIntoView({
+    block: 'center',
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  })
+}
 
 // Новые отрендеренные плееры (пагинация/фильтр/смена страницы) получают текущую громкость.
 watch(paginatedAudio, () => {
@@ -504,10 +609,10 @@ function getAudioSrc(aud) {
 }
 
 // Одновременно играет только один плеер: при старте паузим все остальные
-function onAudioPlay(e) {
-  document.querySelectorAll('audio').forEach((a) => {
-    if (a !== e.target) a.pause()
-  })
+function onAudioPlay(e, track) {
+  if (e.target.paused) return
+  if (current.value?.player !== e.target) current.value?.player.pause()
+  current.value = { player: e.target, track }
   e.target.volume = audioVolume.value
   e.target.muted = audioVolume.value === 0
 }
@@ -570,3 +675,78 @@ async function openImgFolder(path) {
   }
 }
 </script>
+
+<style scoped>
+.audio-main {
+  container-type: inline-size;
+}
+.audio-header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.audio-header h2 {
+  min-width: 0;
+  max-width: 24%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.gallery-actions .search-input {
+  width: clamp(145px, 20cqw, 250px);
+  padding: 8px 15px;
+}
+.audio-volume-range {
+  width: clamp(64px, 10cqw, 110px);
+}
+.gallery-card.current-track {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@container (width > 920px) {
+  .audio-header:has(.audio-transport) {
+    /* Align with the window tabs, accounting for the folder sidebar on the left. */
+    --player-width: clamp(300px, 100vw - 1100px, 640px);
+    --edge: 25px;
+    --gap: 12px;
+    display: grid;
+    padding-inline: var(--edge);
+    gap: var(--gap);
+    grid-template-columns:
+      minmax(0, 1fr) var(--player-width)
+      minmax(max-content, calc(50vw - var(--player-width) / 2 - var(--edge) - var(--gap)));
+  }
+  .audio-header:has(.toggle-hidden) {
+    --player-width: clamp(300px, 100vw - 1400px, 640px);
+  }
+  .audio-header h2 {
+    max-width: 100%;
+  }
+  .audio-header .audio-transport {
+    width: 100%;
+  }
+}
+@container (max-width: 920px) {
+  .audio-header .audio-transport {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .audio-header h2 {
+    max-width: 36%;
+  }
+}
+@container (max-width: 1160px) {
+  .audio-header:has(.toggle-hidden) {
+    display: flex;
+  }
+  .audio-header:has(.toggle-hidden) .audio-transport {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+</style>
