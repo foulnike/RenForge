@@ -1,7 +1,7 @@
 <template>
   <div v-if="translationPairs.length > 0" class="pairs-widget">
     <span class="pairs-label">{{ t('pairs_label') }}</span>
-    <div class="pairs-list">
+    <div v-glide class="pairs-list">
       <div
         v-for="p in translationPairs"
         :key="p.pair || 'legacy'"
@@ -198,10 +198,16 @@ function pairTitle(p) {
 .pair-card:hover {
   border-color: var(--accent, #4ea1d3);
 }
+.pairs-list[data-glide]::before {
+  z-index: 1;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
 .pair-card.active {
-  border-color: var(--accent, #4ea1d3);
   background: color-mix(in srgb, var(--accent, #4ea1d3) 12%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #4ea1d3) 40%, transparent) inset;
 }
 
 .pc-head {

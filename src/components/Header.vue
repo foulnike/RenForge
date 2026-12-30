@@ -179,7 +179,7 @@
     <!-- CENTER SECTION -->
     <div class="header-section center" data-tauri-drag-region>
       <template v-if="['dashboard', 'gallery', 'audio'].includes(currentMode)">
-        <div class="segmented-control">
+        <div v-glide class="segmented-control">
           <button
             :class="['seg-btn', { active: currentMode === 'dashboard' }]"
             @click="currentMode = 'dashboard'"

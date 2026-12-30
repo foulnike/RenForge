@@ -212,90 +212,95 @@
     </main>
 
     <!-- Лайтбокс: окошко с зумом колёсиком и перетаскиванием -->
-    <div v-if="lightboxImg" class="lightbox-backdrop" @click="closeLightbox">
-      <div class="lightbox-content" @click.stop>
-        <button class="lightbox-close" @click="closeLightbox" :title="t('close')">✕</button>
-        <button
-          v-if="filteredGallery.length > 1"
-          class="lightbox-nav lightbox-prev"
-          @click="lightboxPrev"
-          :title="t('img_prev')"
-        >
-          ‹
-        </button>
-        <button
-          v-if="filteredGallery.length > 1"
-          class="lightbox-nav lightbox-next"
-          @click="lightboxNext"
-          :title="t('img_next')"
-        >
-          ›
-        </button>
-        <div
-          ref="viewportRef"
-          class="lightbox-viewport"
-          :class="[{ grabbing: isDragging }, 'bg-' + lightboxBg]"
-          @wheel="onWheel"
-          @mousedown="onDragStart"
-        >
-          <img
-            :src="lightboxSrc"
-            class="lightbox-img"
-            draggable="false"
-            :style="{ width: imgDisplayW + 'px', height: imgDisplayH + 'px' }"
-            @load="onImgLoad"
-          />
-        </div>
-        <div class="lightbox-bar">
-          <div class="lightbox-zoom-ctrl">
-            <button class="lb-zoom-btn" @click="setZoom(zoom / 1.25)" :title="t('zoom_out')">
-              −
-            </button>
-            <input
-              type="range"
-              class="lb-zoom-slider"
-              :min="minZoom"
-              :max="maxZoom"
-              step="0.02"
-              :value="zoom"
-              @input="onSlider"
+    <Transition name="modal">
+      <div v-if="lightboxImg" class="lightbox-backdrop" @click="closeLightbox">
+        <div class="lightbox-content" @click.stop>
+          <button class="lightbox-close" @click="closeLightbox" :title="t('close')">✕</button>
+          <button
+            v-if="filteredGallery.length > 1"
+            class="lightbox-nav lightbox-prev"
+            @click="lightboxPrev"
+            :title="t('img_prev')"
+          >
+            ‹
+          </button>
+          <button
+            v-if="filteredGallery.length > 1"
+            class="lightbox-nav lightbox-next"
+            @click="lightboxNext"
+            :title="t('img_next')"
+          >
+            ›
+          </button>
+          <div
+            ref="viewportRef"
+            class="lightbox-viewport"
+            :class="[{ grabbing: isDragging }, 'bg-' + lightboxBg]"
+            @wheel="onWheel"
+            @mousedown="onDragStart"
+          >
+            <img
+              :src="lightboxSrc"
+              class="lightbox-img"
+              draggable="false"
+              :style="{ width: imgDisplayW + 'px', height: imgDisplayH + 'px' }"
+              @load="onImgLoad"
             />
-            <button class="lb-zoom-btn" @click="setZoom(zoom * 1.25)" :title="t('zoom_in')">
-              +
-            </button>
-            <span class="lb-zoom-pct">{{ Math.round(zoom * 100) }}%</span>
-            <button class="lb-zoom-btn lb-fit" @click="fitToViewport" :title="t('fit')">⤢</button>
           </div>
-          <div class="lightbox-bg-ctrl" :title="t('bg_label')">
-            <button
-              v-for="m in ['checker', 'dark', 'light']"
-              :key="m"
-              class="lb-bg-btn"
-              :class="['sw-' + m, { active: lightboxBg === m }]"
-              @click="lightboxBg = m"
-              :title="t('bg_' + m)"
-              :aria-label="t('bg_' + m)"
-            ></button>
+          <div class="lightbox-bar">
+            <div class="lightbox-zoom-ctrl">
+              <button class="lb-zoom-btn" @click="setZoom(zoom / 1.25)" :title="t('zoom_out')">
+                −
+              </button>
+              <input
+                type="range"
+                class="lb-zoom-slider"
+                :min="minZoom"
+                :max="maxZoom"
+                step="0.02"
+                :value="zoom"
+                @input="onSlider"
+              />
+              <button class="lb-zoom-btn" @click="setZoom(zoom * 1.25)" :title="t('zoom_in')">
+                +
+              </button>
+              <span class="lb-zoom-pct">{{ Math.round(zoom * 100) }}%</span>
+              <button class="lb-zoom-btn lb-fit" @click="fitToViewport" :title="t('fit')">⤢</button>
+            </div>
+            <div class="lightbox-bg-ctrl" :title="t('bg_label')">
+              <button
+                v-for="m in ['checker', 'dark', 'light']"
+                :key="m"
+                class="lb-bg-btn"
+                :class="['sw-' + m, { active: lightboxBg === m }]"
+                @click="lightboxBg = m"
+                :title="t('bg_' + m)"
+                :aria-label="t('bg_' + m)"
+              ></button>
+            </div>
+            <div v-if="lightboxImg.is_translated" v-glide class="lightbox-toggle">
+              <button
+                :class="{ active: lightboxShowOriginal }"
+                @click="lightboxShowOriginal = true"
+              >
+                {{ t('view_original') }}
+              </button>
+              <button
+                :class="{ active: !lightboxShowOriginal }"
+                @click="lightboxShowOriginal = false"
+              >
+                {{ t('view_localized') }}
+              </button>
+            </div>
           </div>
-          <div v-if="lightboxImg.is_translated" class="lightbox-toggle">
-            <button :class="{ active: lightboxShowOriginal }" @click="lightboxShowOriginal = true">
-              {{ t('view_original') }}
-            </button>
-            <button
-              :class="{ active: !lightboxShowOriginal }"
-              @click="lightboxShowOriginal = false"
-            >
-              {{ t('view_localized') }}
-            </button>
+          <div class="lightbox-path" :title="lightboxImg.rel_path">
+            <span v-if="filteredGallery.length > 1" class="lightbox-counter"
+              >{{ lightboxIndex + 1 }} / {{ filteredGallery.length }}</span
+            >{{ lightboxImg.rel_path }}
           </div>
-        </div>
-        <div class="lightbox-path" :title="lightboxImg.rel_path">
-          <span v-if="filteredGallery.length > 1" class="lightbox-counter"
-            >{{ lightboxIndex + 1 }} / {{ filteredGallery.length }}</span
-          >{{ lightboxImg.rel_path }}
         </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 

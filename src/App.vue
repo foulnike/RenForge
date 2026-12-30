@@ -4,26 +4,48 @@
     <div v-if="activePopover" class="dropdown-overlay-bg" @click="activePopover = null"></div>
     <GlobalMessages />
 
-    <Dashboard v-if="currentMode === 'dashboard'" />
     <Editor v-if="currentMode === 'editor'" />
-    <ImageGallery v-if="currentMode === 'gallery'" />
-    <AudioGallery v-if="currentMode === 'audio'" />
+    <div v-else class="workspace-tabs" :class="{ 'slide-back': slideBack }">
+      <Transition name="page">
+        <component :is="tabs[currentMode]" />
+      </Transition>
+    </div>
 
-    <AiModal v-if="isAiModalOpen" />
-    <UpdateModal v-if="showUpdateModal" />
-    <TmModal v-if="showTmModal" />
-    <SourceViewer v-if="showSourceModal" />
-    <AddStringModal v-if="showAddStringModal" />
-    <DeliveryHooksModal v-if="showDeliveryHooksModal" />
-    <AboutModal v-if="showAboutModal" />
-    <FilesModal v-if="showFilesModal" />
-    <UncoveredModal v-if="showUncoveredModal" />
-    <AppUpdateModal />
+    <Transition name="modal">
+      <AiModal v-if="isAiModalOpen" />
+    </Transition>
+    <Transition name="modal">
+      <UpdateModal v-if="showUpdateModal" />
+    </Transition>
+    <Transition name="modal">
+      <TmModal v-if="showTmModal" />
+    </Transition>
+    <Transition name="modal">
+      <SourceViewer v-if="showSourceModal" />
+    </Transition>
+    <Transition name="modal">
+      <AddStringModal v-if="showAddStringModal" />
+    </Transition>
+    <Transition name="modal">
+      <DeliveryHooksModal v-if="showDeliveryHooksModal" />
+    </Transition>
+    <Transition name="modal">
+      <AboutModal v-if="showAboutModal" />
+    </Transition>
+    <Transition name="modal">
+      <FilesModal v-if="showFilesModal" />
+    </Transition>
+    <Transition name="modal">
+      <UncoveredModal v-if="showUncoveredModal" />
+    </Transition>
+    <Transition name="modal">
+      <AppUpdateModal v-if="showAppUpdateModal && appUpdateInfo" />
+    </Transition>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, computed, defineAsyncComponent } from 'vue'
+import { onMounted, onUnmounted, computed, defineAsyncComponent, ref, watch } from 'vue'
 import {
   showMsg,
   uiTheme,
@@ -36,6 +58,8 @@ import {
   showAddStringModal,
   showDeliveryHooksModal,
   showAboutModal,
+  showAppUpdateModal,
+  appUpdateInfo,
   showFilesModal,
   showUncoveredModal,
   uiAccent,
@@ -50,7 +74,6 @@ import UpdateModal from './components/UpdateModal.vue'
 import TmModal from './components/TmModal.vue'
 import AddStringModal from './components/AddStringModal.vue'
 import DeliveryHooksModal from './components/DeliveryHooksModal.vue'
-import AboutModal from './components/AboutModal.vue'
 import UncoveredModal from './components/UncoveredModal.vue'
 import AppUpdateModal from './components/AppUpdateModal.vue'
 import { checkForAppUpdate } from './updater.js'
@@ -61,8 +84,16 @@ import Editor from './components/Editor.vue'
 import ImageGallery from './components/ImageGallery.vue'
 import AudioGallery from './components/AudioGallery.vue'
 
+const AboutModal = defineAsyncComponent(() => import('./components/AboutModal.vue'))
 const FilesModal = defineAsyncComponent(() => import('./components/FilesModal.vue'))
 const SourceViewer = defineAsyncComponent(() => import('./components/SourceViewer.vue'))
+
+const tabs = { dashboard: Dashboard, gallery: ImageGallery, audio: AudioGallery }
+const tabOrder = Object.keys(tabs)
+const slideBack = ref(false)
+watch(currentMode, (next, previous) => {
+  slideBack.value = tabOrder.indexOf(next) < tabOrder.indexOf(previous)
+})
 
 const accentStyle = computed(() => {
   const a = resolveAccent(uiAccent.value)

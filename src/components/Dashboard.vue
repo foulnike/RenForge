@@ -193,53 +193,55 @@
         </div>
 
         <!-- ПАНЕЛЬ ШРИФТОВ -->
-        <div v-if="showFontPanel" class="font-settings-panel">
-          <div class="font-panel-head">
-            <strong>{{ t('fonts_title') }}</strong>
-            <p>{{ t('fonts_hint') }}</p>
-          </div>
-          <div v-if="projectFonts.length" class="font-list">
-            <div v-for="f in projectFonts" :key="f.rel_path" class="font-row" :title="f.rel_path">
-              <span class="font-name" :title="f.rel_path">{{ f.name }}</span>
-              <button
-                class="icon-text-btn font-open-btn"
-                @click.stop="openFontFile(f)"
-                :title="t('font_open')"
-              >
-                <Icon name="file" :size="14" />
-              </button>
-              <span class="font-scripts">
-                <span
-                  v-for="s in f.scripts"
-                  :key="s"
-                  class="font-cyr cyr-yes"
-                  :class="{ 'is-target': s === targetScript }"
-                  >{{ scriptLabel(s) }} ✓</span
+        <Transition name="drawer">
+          <div v-if="showFontPanel" class="font-settings-panel">
+            <div class="font-panel-head">
+              <strong>{{ t('fonts_title') }}</strong>
+              <p>{{ t('fonts_hint') }}</p>
+            </div>
+            <div v-if="projectFonts.length" class="font-list">
+              <div v-for="f in projectFonts" :key="f.rel_path" class="font-row" :title="f.rel_path">
+                <span class="font-name" :title="f.rel_path">{{ f.name }}</span>
+                <button
+                  class="icon-text-btn font-open-btn"
+                  @click.stop="openFontFile(f)"
+                  :title="t('font_open')"
                 >
-                <span
-                  v-if="targetScript && !f.scripts.includes(targetScript)"
-                  class="font-cyr cyr-no is-target"
-                  >{{ scriptLabel(targetScript) }} ✗</span
+                  <Icon name="file" :size="14" />
+                </button>
+                <span class="font-scripts">
+                  <span
+                    v-for="s in f.scripts"
+                    :key="s"
+                    class="font-cyr cyr-yes"
+                    :class="{ 'is-target': s === targetScript }"
+                    >{{ scriptLabel(s) }} ✓</span
+                  >
+                  <span
+                    v-if="targetScript && !f.scripts.includes(targetScript)"
+                    class="font-cyr cyr-no is-target"
+                    >{{ scriptLabel(targetScript) }} ✗</span
+                  >
+                </span>
+                <select
+                  class="settings-select font-target-select"
+                  :value="f.mode"
+                  :disabled="isProcessing"
+                  @change="onFontMode(f, $event)"
                 >
-              </span>
-              <select
-                class="settings-select font-target-select"
-                :value="f.mode"
-                :disabled="isProcessing"
-                @change="onFontMode(f, $event)"
-              >
-                <option value="keep">{{ t('font_keep') }}</option>
-                <option value="default">{{ t('font_default_dejavu') }}</option>
-                <option value="custom">
-                  {{ f.mode === 'custom' && f.targetName ? f.targetName : t('font_custom') }}
-                </option>
-              </select>
+                  <option value="keep">{{ t('font_keep') }}</option>
+                  <option value="default">{{ t('font_default_dejavu') }}</option>
+                  <option value="custom">
+                    {{ f.mode === 'custom' && f.targetName ? f.targetName : t('font_custom') }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div v-else class="font-empty">
+              {{ extracted ? t('no_fonts_found') : t('pipe_locked') }}
             </div>
           </div>
-          <div v-else class="font-empty">
-            {{ extracted ? t('no_fonts_found') : t('pipe_locked') }}
-          </div>
-        </div>
+        </Transition>
 
         <!-- СТАТ-КАРТОЧКИ -->
         <div class="stat-cards">
@@ -314,7 +316,7 @@
       <!-- СПИСОК ФАЙЛОВ -->
       <div class="files-panel">
         <div class="files-toolbar">
-          <div class="filter-chips">
+          <div v-glide class="filter-chips">
             <button
               class="chip"
               :class="{ active: fileFilter === 'all' }"

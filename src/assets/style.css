@@ -3408,44 +3408,193 @@ textarea:where(:not(.transparent-input)):focus {
 }
 
 /* === ДВИЖЕНИЕ И ПОЛИРОВКА === */
-@keyframes rfFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.workspace-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  --page-offset: 100%;
 }
-@keyframes rfModalIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.workspace-tabs.slide-back {
+  --page-offset: -100%;
 }
-@keyframes rfPopIn {
+.page-leave-active {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-glide] {
+  isolation: isolate;
+}
+[data-glide]::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 auto auto 0;
+  width: var(--glide-width);
+  height: var(--glide-height);
+  translate: var(--glide-x) var(--glide-y);
+  border-radius: 6px;
+  background: var(--accent);
+}
+.segmented-control[data-glide]::before {
+  background: var(--bg-app);
+  box-shadow: 0 1px 2px var(--shadow-color);
+}
+.filter-chips[data-glide]::before {
+  border-radius: 20px;
+}
+.app-container [data-glide] > button.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.filter-chips[data-glide] > .chip {
+  position: relative;
+  background: transparent;
+}
+.filter-chips[data-glide] > .chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -2;
+  background: var(--bg-base);
+}
+@keyframes rfDropIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    translate: 0 var(--drop-distance, -12px);
   }
 }
 
-.modal-overlay {
-  animation: rfFadeIn 0.16s ease;
+/* Older WebViews retain their native picker. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    background: var(--bg-panel);
+    color: var(--text-main);
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px var(--shadow-color);
+    max-height: min(360px, 50vh);
+    padding: 4px;
+  }
+  select option {
+    padding: 6px 10px;
+    border-radius: 5px;
+  }
+  select option:checked {
+    color: var(--accent-contrast);
+    background-color: var(--accent);
+  }
+  select option:not(:checked):is(:hover, :focus-visible) {
+    background-color: var(--btn-sec-hover);
+  }
 }
-.modal-content {
-  animation: rfModalIn 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-.popover-menu {
-  animation: rfPopIn 0.13s ease;
-  transform-origin: top;
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-container {
+    --motion-ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+  }
+  .page-enter-active,
+  .page-leave-active {
+    transition: translate 280ms var(--motion-ease);
+  }
+  .page-enter-from {
+    translate: var(--page-offset) 0;
+  }
+  .page-leave-to {
+    translate: calc(-1 * var(--page-offset)) 0;
+  }
+  [data-glide]::before {
+    transition:
+      translate 250ms var(--motion-ease),
+      width 250ms var(--motion-ease),
+      height 250ms var(--motion-ease);
+  }
+  .modal-enter-active,
+  .modal-leave-active {
+    transition: opacity 240ms var(--motion-ease);
+  }
+  .modal-enter-active > :is(.modal-content, .lightbox-content),
+  .modal-leave-active > :is(.modal-content, .lightbox-content) {
+    transition: translate 240ms var(--motion-ease);
+  }
+  .modal-leave-active,
+  .modal-leave-active > :is(.modal-content, .lightbox-content) {
+    transition-duration: 180ms;
+    transition-timing-function: ease-in;
+    pointer-events: none;
+  }
+  .modal-enter-from,
+  .modal-leave-to {
+    opacity: 0;
+  }
+  .modal-enter-from > :is(.modal-content, .lightbox-content),
+  .modal-leave-to > :is(.modal-content, .lightbox-content) {
+    translate: 0 -26px;
+  }
+  /* The native context dialog stays in the top layer until its exit finishes. */
+  .context-dialog,
+  .context-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 180ms ease-in,
+      translate 180ms ease-in,
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+  .context-dialog:not([open]) {
+    translate: 0 -26px;
+  }
+  .context-dialog[open],
+  .context-dialog[open]::backdrop {
+    opacity: 1;
+    transition-timing-function: var(--motion-ease);
+  }
+  @starting-style {
+    .context-dialog[open],
+    .context-dialog[open]::backdrop {
+      opacity: 0;
+    }
+    .context-dialog[open] {
+      translate: 0 -26px;
+    }
+  }
+  .popover-menu,
+  .export-menu,
+  .search-results,
+  .glossary-content,
+  .about-modal details[open] .about-notices {
+    animation: rfDropIn 200ms var(--motion-ease);
+  }
+  select:open::picker(select) {
+    animation: rfDropIn 180ms var(--motion-ease);
+  }
+  .drawer-enter-active,
+  .drawer-leave-active {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    transition:
+      height 230ms var(--motion-ease),
+      padding-block 230ms var(--motion-ease),
+      opacity 170ms ease,
+      translate 230ms var(--motion-ease);
+  }
+  .drawer-enter-active.drawer-enter-from,
+  .drawer-leave-active.drawer-leave-to {
+    height: 0;
+    padding-block: 0;
+    opacity: 0;
+    translate: 0 -8px;
+  }
 }
 
 /* Единые тонкие скроллбары */
@@ -3497,11 +3646,7 @@ textarea:where(:not(.transparent-input)):focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modal-overlay,
-  .modal-content,
-  .popover-menu {
-    animation: none;
-  }
+  .assistant-sidebar,
   .stat-card,
   .btn {
     transition: none;

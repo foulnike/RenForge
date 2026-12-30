@@ -19,7 +19,7 @@
         <!-- Тип / канал -->
         <div class="asm-field">
           <span class="asm-label">{{ t('manual_string_type') }}</span>
-          <div class="asm-seg-group">
+          <div v-glide class="asm-seg-group">
             <button
               class="asm-seg"
               :class="{ active: type === 'dialogue' }"
@@ -40,7 +40,7 @@
         <div class="asm-field" v-if="!editMode && inFile">
           <span class="asm-label">{{ t('manual_target') }}</span>
           <div class="asm-dest">
-            <div class="asm-seg-group asm-dest-seg">
+            <div v-glide class="asm-seg-group asm-dest-seg">
               <button class="asm-seg" :class="{ active: toCurrent }" @click="toCurrent = true">
                 <Icon name="file" :size="15" /><span class="asm-ellip">{{ currentName }}</span>
               </button>

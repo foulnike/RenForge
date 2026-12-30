@@ -15,7 +15,7 @@
           >
             <Icon name="plus" :size="14" /> {{ t('source_pick') }}
           </button>
-          <div class="segmented-control source-tabs">
+          <div v-glide class="segmented-control source-tabs">
             <button
               :class="['seg-btn', { active: tab === 'original' }]"
               @click="setTab('original')"

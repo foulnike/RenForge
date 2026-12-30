@@ -10,7 +10,7 @@
 
       <div class="modal-scroll-body">
         <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА -->
-        <div class="segmented-control ai-mode-switch">
+        <div v-glide class="segmented-control ai-mode-switch">
           <button :class="['seg-btn', { active: aiTab === 'ollama' }]" @click="aiTab = 'ollama'">
             {{ t('ai_tabs_local') }}
           </button>
@@ -60,38 +60,48 @@
             <span>{{ t('ai_prompt_settings') }}</span>
             <span class="ai-chevron">{{ showPromptSettings ? '▾' : '▸' }}</span>
           </button>
-          <div
-            v-show="showPromptSettings"
-            id="ai-prompt-settings"
-            class="ai-disclosure-body"
-            role="region"
-            aria-labelledby="ai-prompt-toggle"
-            tabindex="0"
-          >
-            <label class="ai-field-label" for="ai-system-prompt">{{ t('ai_system_label') }}</label>
-            <textarea
-              id="ai-system-prompt"
-              class="ai-system-input"
-              v-model="ollamaSystem"
-              @change="saveAiSettings"
-              rows="8"
-            ></textarea>
-            <p class="ai-prompt-hint">{{ t('ai_prompt_hint') }}</p>
-            <div class="ai-chunk-row" v-if="aiTab !== 'manual'">
-              <label>{{ t('ai_chunk_size') }}</label>
-              <input type="number" v-model="chunkSize" min="1" max="200" @change="saveAiSettings" />
-              <span class="ai-prompt-hint" style="margin: 0">{{ t('ai_chunk_hint') }}</span>
+          <Transition name="drawer">
+            <div
+              v-show="showPromptSettings"
+              id="ai-prompt-settings"
+              class="ai-disclosure-body"
+              role="region"
+              aria-labelledby="ai-prompt-toggle"
+              tabindex="0"
+            >
+              <label class="ai-field-label" for="ai-system-prompt">{{
+                t('ai_system_label')
+              }}</label>
+              <textarea
+                id="ai-system-prompt"
+                class="ai-system-input"
+                v-model="ollamaSystem"
+                @change="saveAiSettings"
+                rows="8"
+              ></textarea>
+              <p class="ai-prompt-hint">{{ t('ai_prompt_hint') }}</p>
+              <div class="ai-chunk-row" v-if="aiTab !== 'manual'">
+                <label>{{ t('ai_chunk_size') }}</label>
+                <input
+                  type="number"
+                  v-model="chunkSize"
+                  min="1"
+                  max="200"
+                  @change="saveAiSettings"
+                />
+                <span class="ai-prompt-hint" style="margin: 0">{{ t('ai_chunk_hint') }}</span>
+              </div>
+              <div class="ai-disclosure-foot">
+                <label class="toggle-hidden" style="margin: 0">
+                  <input type="checkbox" v-model="includeSpeaker" @change="saveAiSettings" />
+                  {{ t('ai_include_speaker') }}
+                </label>
+                <button class="btn btn-secondary" @click="resetPrompt">
+                  {{ t('ai_reset_prompt') }}
+                </button>
+              </div>
             </div>
-            <div class="ai-disclosure-foot">
-              <label class="toggle-hidden" style="margin: 0">
-                <input type="checkbox" v-model="includeSpeaker" @change="saveAiSettings" />
-                {{ t('ai_include_speaker') }}
-              </label>
-              <button class="btn btn-secondary" @click="resetPrompt">
-                {{ t('ai_reset_prompt') }}
-              </button>
-            </div>
-          </div>
+          </Transition>
         </div>
 
         <!-- РЕЖИМ: OLLAMA -->

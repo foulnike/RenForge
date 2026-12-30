@@ -1,5 +1,5 @@
 <template>
-  <div v-if="showAppUpdateModal && appUpdateInfo" class="modal-overlay" @click.self="close">
+  <div class="modal-overlay" @click.self="close">
     <div class="modal-content app-update-modal">
       <div class="modal-header">
         <h2>{{ t('app_update_title') }}</h2>

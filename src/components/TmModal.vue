@@ -42,28 +42,30 @@
       </div>
 
       <transition name="tm-add-fade">
-        <div v-if="showAdd" class="tm-addform">
-          <input
-            type="text"
-            v-model="add.target_lang"
-            :placeholder="t('target_lang')"
-            class="tm-add-lang"
-          />
-          <input type="text" v-model="add.original" :placeholder="t('glos_orig')" />
-          <input
-            type="text"
-            v-model="add.translation"
-            :placeholder="t('glos_tran')"
-            @keyup.enter="addEntry"
-          />
-          <button
-            class="btn btn-primary tm-add-go"
-            @click="addEntry"
-            :disabled="!add.target_lang.trim() || !add.original.trim()"
-          >
-            <Icon name="check" :size="14" /> {{ t('glos_add') }}
-          </button>
-        </div>
+        <Transition name="drawer">
+          <div v-if="showAdd" class="tm-addform">
+            <input
+              type="text"
+              v-model="add.target_lang"
+              :placeholder="t('target_lang')"
+              class="tm-add-lang"
+            />
+            <input type="text" v-model="add.original" :placeholder="t('glos_orig')" />
+            <input
+              type="text"
+              v-model="add.translation"
+              :placeholder="t('glos_tran')"
+              @keyup.enter="addEntry"
+            />
+            <button
+              class="btn btn-primary tm-add-go"
+              @click="addEntry"
+              :disabled="!add.target_lang.trim() || !add.original.trim()"
+            >
+              <Icon name="check" :size="14" /> {{ t('glos_add') }}
+            </button>
+          </div>
+        </Transition>
       </transition>
 
       <div class="modal-scroll-body tm-body">

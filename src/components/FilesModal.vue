@@ -3,7 +3,7 @@
     <div class="modal-content files-modal">
       <div class="modal-header">
         <h2><Icon name="file" :size="16" /> {{ t('files_modal_title') }}</h2>
-        <div class="segmented-control">
+        <div v-glide class="segmented-control">
           <button class="seg-btn" :class="{ active: !byText }" @click="byText = false">
             {{ t('source_names') }}
           </button>
@@ -56,7 +56,7 @@
             <Icon name="x" :size="13" />
           </button>
         </div>
-        <div class="segmented-control fm-filters">
+        <div v-glide class="segmented-control fm-filters">
           <button
             v-for="f in filters"
             :key="f.k"

@@ -17,14 +17,16 @@
           <button class="hooks-api-head" @click="apiOpen = !apiOpen">
             <Icon :name="apiOpen ? 'eye' : 'eye-off'" :size="14" /> {{ t('hooks_api_title') }}
           </button>
-          <div v-if="apiOpen" class="hooks-api-body">
-            <code>renforge_tr(s)</code> — {{ t('hooks_api_tr') }}<br />
-            <code>renforge_wrap("renpy.foo.bar", arg=0)</code> — {{ t('hooks_api_wrap') }}<br />
-            <code>renforge_wrap_ret("...")</code> — {{ t('hooks_api_wrapret') }}<br />
-            <code>renforge_filter(func)</code> — {{ t('hooks_api_filter') }}<br />
-            <code>renforge_add(orig, tran)</code> — {{ t('hooks_api_add') }}
-            <p class="hooks-api-phase">{{ t('hooks_api_phasenote') }}</p>
-          </div>
+          <Transition name="drawer">
+            <div v-if="apiOpen" class="hooks-api-body">
+              <code>renforge_tr(s)</code> — {{ t('hooks_api_tr') }}<br />
+              <code>renforge_wrap("renpy.foo.bar", arg=0)</code> — {{ t('hooks_api_wrap') }}<br />
+              <code>renforge_wrap_ret("...")</code> — {{ t('hooks_api_wrapret') }}<br />
+              <code>renforge_filter(func)</code> — {{ t('hooks_api_filter') }}<br />
+              <code>renforge_add(orig, tran)</code> — {{ t('hooks_api_add') }}
+              <p class="hooks-api-phase">{{ t('hooks_api_phasenote') }}</p>
+            </div>
+          </Transition>
         </div>
 
         <div v-if="!hooks.length" class="hooks-empty">{{ t('hooks_empty') }}</div>

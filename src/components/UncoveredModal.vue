@@ -16,7 +16,7 @@
             <Icon name="x" :size="13" />
           </button>
         </div>
-        <div class="segmented-control">
+        <div v-glide class="segmented-control">
           <button
             v-for="filter in filters"
             :key="filter.id"
