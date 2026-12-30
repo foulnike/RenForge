@@ -57,7 +57,7 @@ Platform: **Windows x64**. License: **GPL-3.0**.
 - **Source viewer** — `.rpyc` decompilation (unrpyc) with syntax highlighting and a minimap: extracted strings are highlighted, potentially missed ones are offered for one-click adding.
 - **AI translation (LLM)** — local models (Ollama), a cloud OpenAI-compatible API, or the clipboard; in batches, in chunks, with response alignment checks. Expand the game context editor to write in a separate window. Saved context is included in the prompt.
 - **Translation Memory (TM)** — auto-accumulation of pairs and auto-fill of exact matches flagged "to review".
-- **Media** — localization of images and audio (with line transliteration for dubbing).
+- **Media** — image and audio localization with line transliteration for dubbing. Use the mini player to seek or switch tracks. Click the track name to jump to its card.
 - **Delivery** — language-independent runtime text substitution (no game language switching and no conflict with the game's own localization selector), hot reload (Shift+R), font replacement. Expert delivery hooks for non-standard statements.
 - **Build** — export a full game with the embedded translation, or a standalone overlay mod.
 
@@ -65,8 +65,8 @@ Platform: **Windows x64**. License: **GPL-3.0**.
 
 From the release page:
 
-- **`RenForge_1.3.6_x64_en-US.msi`** — installer (MSI).
-- **`RenForge_v1.3.6_Portable.zip`** — portable build.
+- **`RenForge_1.3.7_x64_en-US.msi`** — installer (MSI).
+- **`RenForge_v1.3.7_Portable.zip`** — portable build.
 
 The WebView2 runtime is bundled into the installer (works offline).
 

@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.md) · **English**
 
+## [1.3.7]
+
+- Added an audio gallery mini player with seeking and track navigation. Click the track name to jump to its card.
+- Integrated window controls into the header. RenForge warns about unsaved changes on exit.
+- Added smooth tab transitions and animations for dialogs, panels and filters.
+- Updated dependencies and fixed the layout of help menus and folder lists.
+
 ## [1.3.6]
 
 - Moved API keys to Windows Credential Manager.
