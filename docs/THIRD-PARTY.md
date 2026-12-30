@@ -8,7 +8,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 
 | Платформа | Форматы | Интерфейс (npm) | Нативная часть (Rust) | Вспомогательные программы |
 | --- | --- | ---: | ---: | --- |
-| Windows x64 | MSI, NSIS, Portable ZIP | 30 | 289 | `unrpa.exe`, `rpyc_extractor.exe` |
+| Windows x64 | MSI, NSIS, Portable ZIP | 30 | 280 | `unrpa.exe`, `rpyc_extractor.exe` |
 
 Установщики и портативный архив содержат одну и ту же программу. В установщики также входит
 [автономный установщик Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
@@ -113,7 +113,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | @tauri-apps/plugin-process | 2.4.0 |
 | @tauri-apps/plugin-updater | 2.14.1 |
 
-### Нативная часть — 289
+### Нативная часть — 280
 
 #### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
 
@@ -157,12 +157,6 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | Пакет | Версия |
 | --- | --- |
 | dpi | 0.1.2 |
-
-#### Apache-2.0 OR BSL-1.0 (1)
-
-| Пакет | Версия |
-| --- | --- |
-| ryu | 1.0.23 |
 
 #### Apache-2.0 OR ISC OR MIT (2)
 
@@ -303,7 +297,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | zip | 9.4.1 |
 | zmij | 1.0.21 |
 
-#### MIT OR Apache-2.0 (140)
+#### MIT OR Apache-2.0 (132)
 
 | Пакет | Версия |
 | --- | --- |
@@ -375,7 +369,6 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | regex-automata | 0.4.19 |
 | regex-syntax | 0.8.12 |
 | regex | 1.13.2 |
-| reqwest | 0.12.28 |
 | reqwest | 0.13.3 |
 | rustls-pki-types | 1.14.1 |
 | rustls-platform-verifier | 0.7.1 |
@@ -413,7 +406,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | toml_datetime | 1.1.1+spec-1.1.0 |
 | toml_parser | 1.1.2+spec-1.1.0 |
 | toml_writer | 1.1.1+spec-1.1.0 |
-| ttf-parser | 0.20.0 |
+| ttf-parser | 0.25.1 |
 | typed-path | 0.13.0 |
 | typeid | 1.0.3 |
 | typenum | 1.20.0 |
@@ -433,19 +426,12 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | windows-registry | 0.6.1 |
 | windows-result | 0.4.1 |
 | windows-strings | 0.5.1 |
-| windows-sys | 0.45.0 |
-| windows-sys | 0.52.0 |
-| windows-sys | 0.59.0 |
 | windows-sys | 0.60.2 |
 | windows-sys | 0.61.2 |
-| windows-targets | 0.42.2 |
-| windows-targets | 0.52.6 |
 | windows-targets | 0.53.5 |
 | windows-threading | 0.2.1 |
 | windows-version | 0.1.7 |
 | windows | 0.62.2 |
-| windows_x86_64_msvc | 0.42.2 |
-| windows_x86_64_msvc | 0.52.6 |
 | windows_x86_64_msvc | 0.53.1 |
 
 #### MIT OR Apache-2.0 OR Zlib (1)
@@ -460,7 +446,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | --- | --- |
 | miniz_oxide | 0.8.9 |
 
-#### MIT/Apache-2.0 (9)
+#### MIT/Apache-2.0 (8)
 
 | Пакет | Версия |
 | --- | --- |
@@ -470,7 +456,6 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | hyper-tls | 0.6.0 |
 | ident_case | 1.0.1 |
 | json-patch | 5.0.0 |
-| serde_urlencoded | 0.7.1 |
 | siphasher | 1.0.2 |
 | winapi | 0.3.9 |
 
@@ -507,13 +492,14 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | zerovec-derive | 0.11.3 |
 | zerovec | 0.11.6 |
 
-#### Unlicense OR MIT (4)
+#### Unlicense OR MIT (5)
 
 | Пакет | Версия |
 | --- | --- |
 | aho-corasick | 1.1.4 |
 | byteorder | 1.5.0 |
 | memchr | 2.8.0 |
+| walkdir | 3.1.1 |
 | winapi-util | 0.1.11 |
 
 #### Unlicense/MIT (2)
@@ -521,7 +507,7 @@ RenForge распространяется под [GNU GPL v3.0](../LICENSE). С�
 | Пакет | Версия |
 | --- | --- |
 | same-file | 1.0.6 |
-| walkdir | 2.5.0 |
+| walkdir | 2.5.1 |
 
 #### Zlib (1)
 

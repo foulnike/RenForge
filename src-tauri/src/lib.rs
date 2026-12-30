@@ -818,7 +818,10 @@ fn escape_py_double(s: &str) -> String {
 /// генерации tl/ движком и патча. Вызываем перед всеми пишущими шагами.
 pub fn clear_readonly_recursive(root: &Path) {
     for entry in walkdir::WalkDir::new(root).into_iter().filter_map(|e| e.ok()) {
-        if let Ok(metadata) = entry.metadata() {
+        if let Ok(metadata) = std::fs::symlink_metadata(entry.path()) {
+            if metadata.is_symlink() {
+                continue;
+            }
             let mut perms = metadata.permissions();
             if perms.readonly() {
                 perms.set_readonly(false);
@@ -2322,6 +2325,25 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn prepare_project_clears_readonly_on_nested_files() {
+        let root = std::env::temp_dir().join(format!("renforge-readonly-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let game = root.join("game");
+        fs::create_dir(&game).unwrap();
+        let file = game.join("script.rpy");
+        fs::write(&file, "original").unwrap();
+        let mut permissions = fs::metadata(&file).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&file, permissions).unwrap();
+
+        clear_readonly_recursive(&root);
+        assert!(!fs::metadata(&file).unwrap().permissions().readonly());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn source_picks_survive_save_and_enable_substitution_only_for_ui() {
