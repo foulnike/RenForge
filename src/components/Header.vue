@@ -1,14 +1,14 @@
 <template>
-  <header class="header">
+  <header class="header" data-tauri-drag-region>
     <!-- LEFT SECTION -->
-    <div class="header-section">
+    <div class="header-section" data-tauri-drag-region>
       <template v-if="['dashboard', 'gallery', 'audio'].includes(currentMode)">
         <div
           class="logo"
           style="margin-right: 15px; cursor: pointer; user-select: none"
           @click="onLogoClick"
         >
-          <img :src="appLogo" class="logo-img" alt="" /><span class="logo-text"
+          <img :src="appLogo" class="logo-img" draggable="false" alt="" /><span class="logo-text"
             ><span class="logo-ren">Ren</span><span class="logo-forge">Forge</span
             ><sup class="version">{{ appVersion }}</sup></span
           >
@@ -177,7 +177,7 @@
     </div>
 
     <!-- CENTER SECTION -->
-    <div class="header-section center">
+    <div class="header-section center" data-tauri-drag-region>
       <template v-if="['dashboard', 'gallery', 'audio'].includes(currentMode)">
         <div class="segmented-control">
           <button
@@ -239,7 +239,7 @@
     </div>
 
     <!-- RIGHT SECTION -->
-    <div class="header-section right">
+    <div class="header-section right" data-tauri-drag-region>
       <template v-if="['dashboard', 'gallery', 'audio'].includes(currentMode)">
         <button class="btn btn-primary" @click="openProjectFolder">{{ t('select_folder') }}</button>
       </template>
@@ -411,19 +411,23 @@
           </div>
         </div>
 
-        <div
-          style="display: flex; align-items: center; gap: 15px; margin-left: 5px"
-          v-if="!isEditorLoading"
-        >
-          <span v-if="editorDirty" class="save-state save-dirty">● {{ t('unsaved_changes') }}</span>
-          <span v-else-if="lastSavedAt" class="save-state save-saved"
-            >{{ t('saved_at') }} {{ lastSavedAt }}</span
+        <div class="header-save" v-if="!isEditorLoading" data-tauri-drag-region>
+          <span v-if="editorDirty" class="save-state save-dirty" :title="t('unsaved_changes')"
+            >● <span>{{ t('unsaved_changes') }}</span></span
           >
+          <span
+            v-else-if="lastSavedAt"
+            class="save-state save-saved"
+            :title="t('saved_at') + ' ' + lastSavedAt"
+          >
+            <Icon name="check" :size="14" /> <span>{{ t('saved_at') }} {{ lastSavedAt }}</span>
+          </span>
           <button v-if="parsedBlocks.length > 0" class="btn btn-primary" @click="saveFile">
             {{ t('save') }}
           </button>
         </div>
       </template>
+      <WindowControls :confirm-close="confirmLeave" />
     </div>
     <Teleport to="body">
       <div v-if="eggDrops.length" class="egg-rain">
@@ -447,6 +451,7 @@
 </template>
 
 <script setup>
+import WindowControls from './WindowControls.vue'
 import { version as appVersion } from '../../package.json'
 import { ref, computed, watch } from 'vue'
 import { open, ask } from '@tauri-apps/plugin-dialog'
@@ -621,14 +626,16 @@ async function openProjectFolder() {
   }
 }
 
+async function confirmLeave() {
+  if (!editorDirty.value) return true
+  return ask(t('confirm_leave_unsaved'), {
+    title: t('unsaved_changes'),
+    kind: 'warning',
+  })
+}
+
 async function closeEditor() {
-  if (editorDirty.value) {
-    const ok = await ask(t('confirm_leave_unsaved'), {
-      title: t('unsaved_changes'),
-      kind: 'warning',
-    })
-    if (!ok) return
-  }
+  if (!(await confirmLeave())) return
   currentMode.value = 'dashboard'
   currentFilePath.value = ''
   parsedBlocks.value = []

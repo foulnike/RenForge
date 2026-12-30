@@ -171,16 +171,24 @@ body {
 
 /* === HEADER === */
 .header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  flex-shrink: 0;
   align-items: center;
-  padding: 12px 25px;
+  padding: 10px 10px 10px 20px;
+  min-height: 60px;
   background-color: var(--bg-app);
   border-bottom: 1px solid var(--border-main);
   box-shadow: 0 1px 2px var(--shadow-color);
   z-index: 110;
-  gap: 15px;
+  gap: 16px;
+  user-select: none;
+}
+.header :is(.logo, .btn, .seg-btn, .group-btn) {
+  white-space: nowrap;
+}
+.header .popover-menu {
+  overflow-wrap: anywhere;
 }
 .logo {
   display: inline-flex;
@@ -215,29 +223,49 @@ body {
   margin-left: 2px;
 }
 
-/* Левая и правая секции симметричны (равный рост от базы 0) → центральная секция
-   центрируется по ВСЕЙ ширине шапки, а не по остатку. Центр — по контенту (не растёт),
-   поэтому сегмент-контрол/btn-group всегда ровно посередине экрана. Кнопки не сжимаются
-   (flex-shrink:0 ниже), поэтому правая секция не наезжает на соседей. */
-.header-section {
+.header-section,
+.header-save {
   display: flex;
   align-items: center;
-  flex: 1 1 0;
   gap: 10px;
-  min-width: 0;
 }
 .header-section.center {
   justify-content: center;
-  flex: 0 1 auto;
-  gap: 15px;
-  min-width: 0;
 }
 .header-section.right {
   justify-content: flex-end;
-  gap: 12px;
-  flex: 1 1 0;
 }
-
+.header-section .btn:has(> .rf-icon:only-child) {
+  padding: 0;
+  width: 34px;
+}
+.header-section .header-filename {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 60px;
+  max-width: 340px;
+}
+@media (max-width: 1280px) {
+  .header .save-state > span {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  .header {
+    padding-left: 12px;
+    padding-right: 6px;
+    gap: 10px;
+  }
+  .header-section,
+  .header-save {
+    gap: 6px;
+  }
+  .header .group-btn,
+  .header .seg-btn,
+  .header .btn {
+    padding-inline: 8px;
+  }
+}
 .header-filename {
   font-size: 14px;
   font-weight: 600;
@@ -880,14 +908,12 @@ body {
   overflow: hidden;
   background: var(--bg-base);
 }
-.media-folder-item {
-  display: flex;
+.sidebar-item.media-folder-item {
   justify-content: space-between;
-  align-items: center;
+  min-height: 34px;
   border-radius: 4px;
-  margin: 0 10px 4px 10px;
-  padding: 8px 12px;
-  cursor: pointer;
+  margin: 0 10px 4px;
+  padding: 4px 15px;
 }
 .media-folder-item.active {
   background-color: var(--accent) !important;
